@@ -1,0 +1,16 @@
+√ Copying web assets from out to android\app\src\main\assets\public in 218.17ms
+√ Creating capacitor.config.json in android\app\src\main\assets in 3.02ms
+√ copy android in 409.79ms
+√ Updating Android plugins in 36.89ms
+[info] Found 9 Capacitor plugins for android:
+       @capacitor/app@7.1.2
+       @capacitor/browser@7.0.5
+       @capacitor/camera@7.0.2
+       @capacitor/filesystem@7.1.5
+       @capacitor/geolocation@7.1.6
+       @capacitor/preferences@7.0.2
+       @capacitor/share@7.0.4
+       @capacitor/splash-screen@7.0.3
+       @capacitor/status-bar@7.0.3
+√ update android in 785.84ms
+[info] Sync finished in 1.365s

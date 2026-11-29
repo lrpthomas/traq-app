@@ -1,0 +1,8 @@
+PASS actual native new assessment defaults to the Los Angeles calendar day
+PASS native Save persists the local-day default with the synthetic client
+Traceback (most recent call last):
+  File "C:\Users\CodyThomas\projects\traq-app\docs\2026-10-21_native-calendar-check.py", line 60, in <module>
+    wait('!!document.getElementById("header.date")')
+  File "C:\Users\CodyThomas\projects\traq-app\docs\2026-10-21_native-calendar-check.py", line 28, in wait
+    raise AssertionError('Native state did not become ready: ' + expression)
+AssertionError: Native state did not become ready: !!document.getElementById("header.date")

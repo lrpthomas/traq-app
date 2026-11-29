@@ -1,6 +1,16 @@
 // TRAQ Form TypeScript Definitions
 // Based on ISA Basic Tree Risk Assessment Form (2017)
 // Matches exact PDF form structure
+import type { FieldReading } from '@lrp/field-tools';
+
+export interface FieldReadingApplication {
+  readingId: string;
+  fieldPath: 'header.dbh';
+  value: string;
+  unit: 'in' | 'cm' | 'm';
+  previousValue: string;
+  appliedAt: string;
+}
 
 export interface Assessment {
   id: string;
@@ -66,6 +76,11 @@ export interface Assessment {
 
   // Tree Sketch (base64 image data)
   treeSketch?: string;
+
+  // Raw SI readings are retained separately from any explicitly applied form value.
+  fieldReadings?: FieldReading[];
+  fieldReadingApplications?: FieldReadingApplication[];
+  fieldToolDraftOf?: { assessmentId: string; sourceUpdatedAt: string; createdAt: string };
 }
 
 // ============ CanopyGIS Mirror Status (TRAQ-BRIDGE-004) ============

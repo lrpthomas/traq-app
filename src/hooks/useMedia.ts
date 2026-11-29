@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '@/lib/db';
 import type { MediaAttachment } from '@/types/traq';
+import { canopyLocalWrite } from '@/services/2026-10-27_canopy-local-write';
 
 /**
  * Hook for managing media attachments for an assessment
@@ -67,7 +68,7 @@ export function useMedia(assessmentId: string) {
           location,
         };
 
-        await db.media.add(attachment);
+        await canopyLocalWrite(assessmentId, () => db.media.add(attachment));
         return attachment;
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to add media';
@@ -140,15 +141,15 @@ export function useMedia(assessmentId: string) {
    * Update media caption
    */
   const updateCaption = useCallback(async (mediaId: string, caption: string) => {
-    await db.media.update(mediaId, { caption });
-  }, []);
+    await canopyLocalWrite(assessmentId, () => db.media.update(mediaId, { caption }));
+  }, [assessmentId]);
 
   /**
    * Delete a media attachment
    */
   const deleteMedia = useCallback(async (mediaId: string) => {
-    await db.media.delete(mediaId);
-  }, []);
+    await canopyLocalWrite(assessmentId, () => db.media.delete(mediaId));
+  }, [assessmentId]);
 
   /**
    * Get blob URL for displaying media

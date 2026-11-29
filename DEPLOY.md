@@ -79,11 +79,11 @@ mirror drill.
 
 ## Notes / caveats
 
-- **Middleware is disabled in a static export.** `src/middleware.ts` does *server-side*
-  auth redirects (unauthenticated → `/login`). Static hosting can't run it, so auth
-  gating happens **client-side** — the same as the iOS/Android builds, which are also
-  static exports. Expect a possible brief app-shell flash before the client redirects
-  to `/login`. Not a functional blocker; worth a 30-second sanity check once live.
+- **Middleware is disabled in a static export.** `src/middleware.ts` provides
+  server-side auth redirects for server builds. Static hosting and the native apps
+  allow signed-out local assessments, PDFs and backup/restore. Team and cloud
+  operations require authentication and backend authorization. The offline-first
+  v1 scope selected on 2026-10-20 defers cloud photo synchronization.
 - **Auto-rebuilds** happen on every push to `master`.
 - **Do NOT commit the anon key** to the repo — it lives only in the Cloudflare project
   env (and in the other places it's already needed: Vercel-if-used, GitHub repo

@@ -1,0 +1,9 @@
+
+> traq-app@0.1.0 project:status
+> node .project/scripts/validate-status.js
+
+🔍 Validating PROJECT_STATUS.yaml...
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✅ PROJECT_STATUS.yaml is valid!
+

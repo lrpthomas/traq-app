@@ -1,0 +1,57 @@
+{
+  "at": "2026-10-22T03:31:27.498Z",
+  "title": "TRAQ - Tree Risk Assessment",
+  "webviewUrl": "https://localhost/",
+  "result": {
+    "url": "https://localhost/",
+    "platform": "android",
+    "text": "Toggle menu\nAssessments\n\n3 assessments\n\nNew Assessment\nSYNTHETIC TREE\n#SYN-RESTORE-20261021\n\nSYNTHETIC OFFLINE SITE - NOT A REAL ADDRESS\n\nDraft\nClient: SYNTHETIC-TRAQ-RESTORE-2026-10-21\nDBH: 12 in\nHeight: 21 ft\n\nLast updated: 10/21/2026 8:29:51 PM\n\nSYNTHETIC TREE\n#SYN-TRAQ-20261021\n\nSYNTHETIC OFFLINE SITE - NOT A REAL ADDRESS\n\nDraft\nClient: SYNTHETIC-TRAQ-2026-10-21\nDBH: 12 in\nHeight: 21 ft\n\nLast updated: 10/21/2026 8:15:32 PM\n\nUnnamed Tree\n#NATIVE-SYN-1\n\nSynthetic Native Location\n\nDraft\nClient: Native Synthetic Client\nDBH: -\nHeight: -\n\nLast updated: 10/20/2026 4:28:36 AM",
+    "controls": [
+      {
+        "i": 0,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Toggle menu"
+      },
+      {
+        "i": 1,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "New Assessment"
+      },
+      {
+        "i": 2,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 3,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 4,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      }
+    ]
+  }
+}

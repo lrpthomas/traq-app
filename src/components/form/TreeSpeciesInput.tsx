@@ -23,16 +23,10 @@ export function TreeSpeciesInput({
   className,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
-  const [query, setQuery] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { results, hasQuery } = useTreeSpeciesSearch(query);
-
-  // Sync query with external value
-  useEffect(() => {
-    setQuery(value);
-  }, [value]);
+  const { results, hasQuery } = useTreeSpeciesSearch(value);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -53,14 +47,12 @@ export function TreeSpeciesInput({
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value;
-    setQuery(newValue);
     onChange(newValue);
     setIsOpen(true);
   };
 
   const handleSelect = (species: TreeSpecies) => {
     const displayValue = formatSpeciesDisplay(species);
-    setQuery(displayValue);
     onChange(displayValue);
     setIsOpen(false);
     inputRef.current?.blur();
@@ -71,7 +63,7 @@ export function TreeSpeciesInput({
       <Input
         ref={inputRef}
         id={id}
-        value={query}
+        value={value}
         onChange={handleInputChange}
         onFocus={() => setIsOpen(true)}
         placeholder={placeholder}

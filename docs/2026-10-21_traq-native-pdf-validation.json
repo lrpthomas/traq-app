@@ -1,0 +1,28 @@
+[
+  {
+    "file": "2026-10-21_traq-native-filled-form.pdf",
+    "bytes": 394891,
+    "sha256": "e31d1402eb9b7743aec4af3cd7ae38005843475e8ddf977316ccde05143ac125",
+    "pages": 2,
+    "formFields": {
+      "Client": "SYNTHETIC-TRAQ-2026-10-21",
+      "Date": "2026-10-21",
+      "Tree species": "SYNTHETIC TREE",
+      "Height": "21 ft"
+    },
+    "passed": true
+  },
+  {
+    "file": "2026-10-21_traq-native-generated-report.pdf",
+    "bytes": 10030,
+    "sha256": "61edefa6562cb279fcf59eb3964655e9876ae6018672871ac4b7bb921f10f0c9",
+    "pages": 4,
+    "reportTextChecks": {
+      "SYNTHETIC-TRAQ-2026-10-21": true,
+      "SYNTHETIC TREE": true,
+      "2026-10-21": true,
+      "21 ft": true
+    },
+    "passed": true
+  }
+]

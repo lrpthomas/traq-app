@@ -1,0 +1,209 @@
+{
+  "at": "2026-10-22T03:30:26.488Z",
+  "title": "TRAQ - Tree Risk Assessment",
+  "webviewUrl": "https://localhost/settings/",
+  "result": {
+    "url": "https://localhost/settings/",
+    "platform": "android",
+    "text": "Toggle menu\nSettings\nReset\nSave\nAppearance\nChoose your preferred theme. VGK Home colors for dark, Away colors for light.\nLight\nAway\nDark\nHome\nSystem\nAuto\nCompany Information\nThis information will appear on exported PDF reports\nCompany Name\nCompany Address\nPhone\nEmail\nLicense/Certification #\nAssessor Information\nPre-fill your name on new assessments\nDefault Assessor Name\nDefault Units\nSet your preferred measurement units\nDiameter\nInches (in)\nHeight\nFeet (ft)\nDistance\nFeet (ft)\nAssessment Defaults\nDefault values for new assessments\nDefault Time Frame\nField Memory\nRemember field values for future assessments\nEnable Field Memory\n\nShow memory toggle buttons on form fields\n\nClear All Remembered Values\nAssessment Backup & Restore\nDownload saved assessments, sketches, and attachments. Restore adds missing assessments and preserves existing records. Settings and cloud sync state are not included.\nDownload Backup\nRestore a TRAQ backup\n\nRestore failed. Check that this is a complete TRAQ backup. No records were imported.\n\nAuto Save\nAutomatically save assessments while editing\n\nEdits save to this browser after a one-second pause. Use Save before closing the browser. Cloud sync runs separately when you are signed in and online.\n\nAssessments\nNew Assessment\nSettings\nClose",
+    "controls": [
+      {
+        "i": 0,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Toggle menu"
+      },
+      {
+        "i": 1,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Reset"
+      },
+      {
+        "i": 2,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Save"
+      },
+      {
+        "i": 3,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "LightAway"
+      },
+      {
+        "i": 4,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "DarkHome"
+      },
+      {
+        "i": 5,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "SystemAuto"
+      },
+      {
+        "i": 6,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "companyName",
+        "name": "",
+        "placeholder": "Your Company Name",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 7,
+        "tag": "TEXTAREA",
+        "type": "textarea",
+        "id": "companyAddress",
+        "name": "",
+        "placeholder": "123 Main St, City, State 12345",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 8,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "companyPhone",
+        "name": "",
+        "placeholder": "(555) 123-4567",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 9,
+        "tag": "INPUT",
+        "type": "email",
+        "id": "companyEmail",
+        "name": "",
+        "placeholder": "info@company.com",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 10,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "companyLicense",
+        "name": "",
+        "placeholder": "ISA Certified Arborist #XX-1234A",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 11,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "assessorName",
+        "name": "",
+        "placeholder": "Your name",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 12,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Inches (in)"
+      },
+      {
+        "i": 13,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Feet (ft)"
+      },
+      {
+        "i": 14,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Feet (ft)"
+      },
+      {
+        "i": 15,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "defaultTimeFrame",
+        "name": "",
+        "placeholder": "e.g., 1 year",
+        "value": "1 year",
+        "text": ""
+      },
+      {
+        "i": 16,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "on",
+        "text": ""
+      },
+      {
+        "i": 17,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Clear All Remembered Values"
+      },
+      {
+        "i": 18,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Download Backup"
+      },
+      {
+        "i": 19,
+        "tag": "INPUT",
+        "type": "file",
+        "id": "",
+        "name": "",
+        "placeholder": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 20,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Close"
+      }
+    ]
+  }
+}

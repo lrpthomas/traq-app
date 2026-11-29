@@ -1,0 +1,10 @@
+
+> traq-app@0.1.0 project:roadmap
+> node .project/scripts/generate-roadmap.js
+
+📄 Generating ROADMAP.md from PROJECT_STATUS.yaml...
+
+✅ Generated ROADMAP.md
+   Features: 11
+   Phases: 6
+   Blockers: 3

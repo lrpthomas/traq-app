@@ -6,9 +6,22 @@
  * Provides authentication state and methods throughout the app
  */
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { User, Session } from '@supabase/supabase-js'
 import { getSupabaseClient } from '@/lib/supabase/client'
+import {
+  browserSessionStorage,
+  buildAuthRedirectUrl,
+  clearPasswordRecovery,
+  completeNativeAuthCallback,
+  markPasswordRecovery,
+} from '@/lib/auth/2026-10-20_auth-callback'
+import {
+  isNativeAuthPlatform,
+  listenForNativeAuthCallbacks,
+  openNativeOAuth,
+} from '@/lib/auth/2026-10-20_native-auth'
 import type { User as DbUser, InsertTables } from '@/types/supabase'
 
 interface AuthState {
@@ -26,6 +39,7 @@ interface AuthContextType extends AuthState {
   signInWithGoogle: () => Promise<{ error: Error | null }>
   signInWithApple: () => Promise<{ error: Error | null }>
   resetPassword: (email: string) => Promise<{ error: Error | null }>
+  updatePassword: (password: string) => Promise<{ error: Error | null }>
   updateProfile: (updates: Partial<DbUser>) => Promise<{ error: Error | null }>
   refreshSession: () => Promise<void>
 }
@@ -42,6 +56,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   })
 
   const supabase = getSupabaseClient()
+  const router = useRouter()
+
+  const authRedirectUrl = useCallback((recovery = false) => {
+    const native = isNativeAuthPlatform()
+    return buildAuthRedirectUrl({
+      native,
+      webOrigin: native ? undefined : window.location.origin,
+      recovery,
+    })
+  }, [])
 
   // Fetch user profile from our users table
   const fetchProfile = useCallback(async (userId: string): Promise<DbUser | null> => {
@@ -59,12 +83,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return data
   }, [supabase])
 
-  // Create user profile if it doesn't exist
-  const ensureProfile = useCallback(async (user: User): Promise<DbUser | null> => {
-    // First try to fetch existing profile
-    let profile = await fetchProfile(user.id)
-
-    if (!profile) {
+  // Create user profile if it doesn't exist. One in-flight request per user: INITIAL_SESSION
+  // and SIGNED_IN can arrive together, and two inserts would race on the primary key.
+  const profileRequests = useRef(new Map<string, Promise<DbUser | null>>())
+  const ensureProfile = useCallback((user: User): Promise<DbUser | null> => {
+    const inFlight = profileRequests.current.get(user.id)
+    if (inFlight) return inFlight
+    const request = (async (): Promise<DbUser | null> => {
+      const existing = await fetchProfile(user.id)
+      if (existing) return existing
       // Create new profile - using type assertion due to @supabase/ssr type inference issues
       const insertData = {
         id: user.id,
@@ -77,84 +104,77 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .insert(insertData as never)
         .select()
         .single()
-
       if (error) {
+        // 23505: another request created the row first; read it, never overwrite it.
+        if (error.code === '23505') return fetchProfile(user.id)
         console.error('Error creating profile:', error)
         return null
       }
-
-      profile = data
-    }
-
-    return profile
+      return data
+    })().finally(() => {
+      profileRequests.current.delete(user.id)
+    })
+    profileRequests.current.set(user.id, request)
+    return request
   }, [supabase, fetchProfile])
 
-  // Initialize auth state
+  // Do not await Supabase requests inside an auth event callback: it holds
+  // the auth lock. Defer profile work and ignore stale sign-in completions.
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession()
-
-        if (session?.user) {
-          const profile = await ensureProfile(session.user)
-          setState({
-            user: session.user,
-            profile,
-            session,
-            isLoading: false,
-            isAuthenticated: true,
-          })
-        } else {
-          setState({
-            user: null,
-            profile: null,
-            session: null,
-            isLoading: false,
-            isAuthenticated: false,
-          })
-        }
-      } catch (error) {
-        console.error('Auth init error:', error)
-        setState(prev => ({ ...prev, isLoading: false }))
+    let disposed = false
+    let revision = 0
+    const applySession = (session: Session | null) => {
+      const current = ++revision
+      if (disposed) return
+      if (!session?.user) {
+        setState({ user: null, profile: null, session: null, isLoading: false, isAuthenticated: false })
+        return
       }
+      const user = session.user
+      // Authenticated immediately; the profile follows. Keep the same user's last profile (offline-safe).
+      setState(prev => ({
+        user,
+        session,
+        profile: prev.user?.id === user.id ? prev.profile : null,
+        isLoading: false,
+        isAuthenticated: true,
+      }))
+      setTimeout(() => {
+        if (disposed || current !== revision) return
+        void ensureProfile(user).then(profile => {
+          if (disposed || current !== revision || !profile) return
+          setState(prev => (prev.user?.id === user.id ? { ...prev, profile } : prev))
+        }).catch(() => {
+          // offline or RLS failure: keep the profile already in state
+        })
+      }, 0)
     }
-
-    initAuth()
-
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (event === 'SIGNED_IN' && session?.user) {
-          const profile = await ensureProfile(session.user)
-          setState({
-            user: session.user,
-            profile,
-            session,
-            isLoading: false,
-            isAuthenticated: true,
-          })
-        } else if (event === 'SIGNED_OUT') {
-          setState({
-            user: null,
-            profile: null,
-            session: null,
-            isLoading: false,
-            isAuthenticated: false,
-          })
-        } else if (event === 'TOKEN_REFRESHED' && session) {
-          setState(prev => ({
-            ...prev,
-            session,
-            user: session.user,
-          }))
-        }
-      }
-    )
-
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && session?.user) markPasswordRecovery(browserSessionStorage(), session.user.id)
+      if (event === 'SIGNED_OUT') clearPasswordRecovery(browserSessionStorage())
+      applySession(session)
+    })
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!disposed && revision === 0) applySession(session)
+    }).catch(() => {
+      if (!disposed && revision === 0) applySession(null)
+    })
     return () => {
+      disposed = true
+      revision++
       subscription.unsubscribe()
     }
   }, [supabase, ensureProfile])
+
+  // Native: complete OAuth / email-confirmation / recovery deep links (com.traq.app://auth/callback)
+  useEffect(() => {
+    if (!isNativeAuthPlatform()) return
+    return listenForNativeAuthCallbacks(parsed => {
+      void completeNativeAuthCallback(parsed, supabase.auth, userId =>
+        markPasswordRecovery(browserSessionStorage(), userId),
+      ).then(destination => router.replace(destination))
+    })
+  }, [supabase, router])
 
   // Sign in with email/password
   const signIn = useCallback(async (email: string, password: string) => {
@@ -175,47 +195,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         data: {
           name: displayName,
         },
+        emailRedirectTo: authRedirectUrl(),
       },
     })
 
     return { error: error as Error | null }
-  }, [supabase])
+  }, [supabase, authRedirectUrl])
 
   // Sign out
   const signOut = useCallback(async () => {
     await supabase.auth.signOut()
   }, [supabase])
 
-  // Sign in with Google
-  const signInWithGoogle = useCallback(async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
+  // OAuth: web keeps the normal full-page redirect; native opens the system browser
+  // and completes via the com.traq.app://auth/callback deep link.
+  const signInWithProvider = useCallback(async (provider: 'google' | 'apple') => {
+    const native = isNativeAuthPlatform()
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: authRedirectUrl(),
+        skipBrowserRedirect: native,
       },
     })
+    if (error) return { error: error as Error }
+    if (native) {
+      try {
+        await openNativeOAuth(data?.url)
+      } catch (err) {
+        return { error: err instanceof Error ? err : new Error('Unable to start sign-in') }
+      }
+    }
+    return { error: null }
+  }, [supabase, authRedirectUrl])
 
-    return { error: error as Error | null }
-  }, [supabase])
+  // Sign in with Google
+  const signInWithGoogle = useCallback(() => signInWithProvider('google'), [signInWithProvider])
 
   // Sign in with Apple
-  const signInWithApple = useCallback(async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'apple',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
+  const signInWithApple = useCallback(() => signInWithProvider('apple'), [signInWithProvider])
+
+  // Reset password (email link returns to the shared callback with flow=recovery)
+  const resetPassword = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: authRedirectUrl(true),
     })
 
     return { error: error as Error | null }
-  }, [supabase])
+  }, [supabase, authRedirectUrl])
 
-  // Reset password
-  const resetPassword = useCallback(async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    })
-
+  // Set a new password (requires the session established by the recovery link)
+  const updatePassword = useCallback(async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (!error) clearPasswordRecovery(browserSessionStorage())
     return { error: error as Error | null }
   }, [supabase])
 
@@ -260,6 +292,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signInWithGoogle,
     signInWithApple,
     resetPassword,
+    updatePassword,
     updateProfile,
     refreshSession,
   }

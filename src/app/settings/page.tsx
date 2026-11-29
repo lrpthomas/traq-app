@@ -19,6 +19,8 @@ import { db, DEFAULT_SETTINGS, initializeSettings } from '@/lib/db';
 import { useTheme } from '@/contexts/ThemeContext';
 import { cn } from '@/lib/utils';
 import type { AppSettings } from '@/types/traq';
+import { BackupControls } from '@/components/2026-10-17_backup-controls';
+import { CanopyControls } from '@/components/sync/2026-10-27_CanopyControls';
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -127,6 +129,7 @@ export default function SettingsPage() {
       )}
 
       <div className="space-y-6">
+        <CanopyControls />
         {/* Theme Selection */}
         <Card>
           <CardHeader>
@@ -405,6 +408,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* Auto Save */}
+        <BackupControls />
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -415,20 +419,13 @@ export default function SettingsPage() {
               Automatically save assessments while editing
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="autoSaveInterval">Auto Save Interval (seconds)</Label>
-              <Input
-                id="autoSaveInterval"
-                type="number"
-                min={10}
-                max={300}
-                value={settings.autoSaveInterval / 1000}
-                onChange={(e) =>
-                  updateSetting('autoSaveInterval', parseInt(e.target.value) * 1000 || 30000)
-                }
-              />
-            </div>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              Edits save on this device after a one-second pause. Use Save before closing the app.
+              Assessment uploads run separately when you are signed in and online. Cloud recovery
+              and photo uploads are not available in this version. Use Backup &amp; Restore above
+              to transfer or recover saved assessments and attachments.
+            </p>
           </CardContent>
         </Card>
       </div>

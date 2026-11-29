@@ -10,19 +10,22 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
+import type { Assessment } from '@/types/traq';
 
 const callOrder: string[] = [];
+let stored: Assessment | undefined;
 
-const putMock = vi.fn(async () => {
+const putMock = vi.fn(async (value: Assessment) => {
+  stored = value;
   callOrder.push('put');
   return 'ok';
 });
-const getMock = vi.fn(async () => undefined);
+const getMock = vi.fn<() => Promise<Assessment | undefined>>(async () => stored);
 
 vi.mock('@/lib/db', () => ({
   db: {
     assessments: {
-      put: (...args: unknown[]) => putMock(...(args as [])),
+      put: (value: Assessment) => putMock(value),
       get: (...args: unknown[]) => getMock(...(args as [])),
     },
   },
@@ -31,6 +34,10 @@ vi.mock('@/lib/db', () => ({
 const queueAssessmentMock = vi.fn(() => {
   callOrder.push('enqueue');
 });
+const preserveRecoveryMock = vi.fn(async (snapshot: Assessment) => { void snapshot; });
+
+// These tests isolate the existing primary-cloud ordering; the new atomic outbox has its own IDB tests.
+vi.mock('@/services/2026-10-27_canopy-local-write', () => ({ canopyLocalWrite: (_id: string, write: () => Promise<unknown>) => write(), preserveEditorRecovery: (snapshot: Assessment) => preserveRecoveryMock(snapshot) }));
 
 vi.mock('@/contexts/SyncContext', () => ({
   useSync: () => ({ queueAssessment: queueAssessmentMock }),
@@ -48,7 +55,10 @@ async function renderFreshAssessment() {
 beforeEach(() => {
   vi.clearAllMocks();
   callOrder.length = 0;
-  putMock.mockImplementation(async () => {
+  stored = undefined;
+  getMock.mockImplementation(async () => stored);
+  putMock.mockImplementation(async (value: Assessment) => {
+    stored = value;
     callOrder.push('put');
     return 'ok';
   });
@@ -99,6 +109,7 @@ describe('save() — durable put first, then enqueue', () => {
       const { createEmptyAssessment } = await import('./useAssessment');
       const a = createEmptyAssessment();
       a.id = existingId;
+      stored = a;
       return a;
     });
 
@@ -117,6 +128,20 @@ describe('save() — durable put first, then enqueue', () => {
 });
 
 describe('save() — failure modes are never silent', () => {
+  it('keeps unsaved editor content and refuses to overwrite a concurrent incoming revision', async () => {
+    const { result } = await renderFreshAssessment();
+    await act(async () => { await result.current.save(); });
+    await act(async () => { result.current.updateField('notes', 'Unsaved local edit'); });
+    stored = { ...stored!, notes: 'New incoming Canopy revision' };
+    let saved: boolean | undefined;
+    await act(async () => { saved = await result.current.save(); });
+    expect(saved).toBe(false);
+    expect(result.current.assessment?.notes).toBe('Unsaved local edit');
+    expect(stored.notes).toBe('New incoming Canopy revision');
+    expect(result.current.error).toContain('while you were editing');
+    expect(preserveRecoveryMock).toHaveBeenCalledWith(expect.objectContaining({ notes: 'Unsaved local edit' }));
+    expect(queueAssessmentMock).toHaveBeenCalledTimes(1);
+  });
   it('a failed put sets the error and never enqueues', async () => {
     putMock.mockImplementationOnce(async () => {
       throw new Error('IndexedDB write failed');
@@ -147,5 +172,34 @@ describe('save() — failure modes are never silent', () => {
     expect(putMock).toHaveBeenCalledTimes(1); // durability first
     expect(result.current.error).toContain('Saved on this device');
     expect(result.current.isSaving).toBe(false);
+  });
+});
+
+describe('completion persists the completed snapshot', () => {
+  it('writes and queues complete status before reporting success', async () => {
+    const { result } = await renderFreshAssessment();
+    let saved: boolean | undefined;
+    await act(async () => {
+      saved = await result.current.complete();
+    });
+    expect(saved).toBe(true);
+    expect(putMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'complete' }));
+    expect(queueAssessmentMock).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'complete' }), 'create'
+    );
+    expect(result.current.assessment?.status).toBe('complete');
+  });
+
+  it('keeps the draft open when completion cannot be saved', async () => {
+    const { result } = await renderFreshAssessment();
+    putMock.mockRejectedValueOnce(new Error('Storage full'));
+    let saved: boolean | undefined;
+    await act(async () => {
+      saved = await result.current.complete();
+    });
+    expect(saved).toBe(false);
+    expect(result.current.assessment?.status).toBe('draft');
+    expect(result.current.error).toBe('Storage full');
+    expect(queueAssessmentMock).not.toHaveBeenCalled();
   });
 });

@@ -7,7 +7,10 @@
  *   npm run sync:types
  *
  * Or manually with Supabase CLI:
- *   supabase gen types typescript --project-id pactyosvovffbhhhugox > src/types/supabase.ts
+ *   supabase gen types typescript --project-id kxjsvpqwdhmmczslbtgq > src/types/supabase.ts
+ *
+ * Existing definitions were generated from retired project pactyosvovffbhhhugox.
+ * Current-project schema regeneration has not yet been verified.
  */
 
 export type Json =

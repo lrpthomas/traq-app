@@ -36,7 +36,7 @@
 
 | Category | Current | Target | Coverage |
 |----------|---------|--------|----------|
-| Unit Tests | {{UNIT_TESTS}} | - | {{UNIT_COVERAGE}}% |
+| Vitest Unit / Component Tests | {{UNIT_TESTS}} | - | {{UNIT_COVERAGE}} |
 | Component Tests | {{COMPONENT_TESTS}} | {{COMPONENT_TARGET}} | - |
 | Integration Tests | {{INTEGRATION_TESTS}} | {{INTEGRATION_TARGET}} | - |
 | E2E Tests | {{E2E_TESTS}} | {{E2E_TARGET}} | - |

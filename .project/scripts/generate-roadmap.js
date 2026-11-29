@@ -37,8 +37,10 @@ function generateFeaturesTable(features) {
       'blocked': '🚫'
     }[feature.status] || '❓';
 
-    const progressBar = generateProgressBar(feature.progress);
-    table += `| ${feature.name} | ${statusEmoji} ${feature.status} | ${progressBar} ${feature.progress}% |\n`;
+    const progress = Number.isFinite(feature.progress)
+      ? `${generateProgressBar(feature.progress)} ${feature.progress}%`
+      : 'Not measured';
+    table += `| ${feature.name} | ${statusEmoji} ${feature.status} | ${progress} |\n`;
   }
 
   return table;
@@ -143,7 +145,8 @@ function generate() {
     '{{BLOCKERS_TABLE}}': generateBlockersTable(status.blockers),
     '{{PHASES_SECTION}}': generatePhasesSection(status.phases),
     '{{UNIT_TESTS}}': status.testing.unit_tests.total,
-    '{{UNIT_COVERAGE}}': status.testing.unit_tests.coverage_percent,
+    '{{UNIT_COVERAGE}}': Number.isFinite(status.testing.unit_tests.coverage_percent)
+      ? `${status.testing.unit_tests.coverage_percent}%` : 'Not measured',
     '{{COMPONENT_TESTS}}': status.testing.component_tests.total,
     '{{COMPONENT_TARGET}}': status.testing.component_tests.target,
     '{{INTEGRATION_TESTS}}': status.testing.integration_tests.total,

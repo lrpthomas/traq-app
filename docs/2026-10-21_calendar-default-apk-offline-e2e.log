@@ -1,0 +1,14 @@
+
+> traq-app@0.1.0 test:e2e
+> playwright test --config 2026-10-21_playwright-native-calendar.config.ts
+
+
+Running 1 test using 1 worker
+
+(node:38728) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38728) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 [chromium] › e2e-offline\2026-10-20_offline-export.spec.ts:252:5 › offline-first: create, edit, reload, export both PDFs, back up and restore (8.5s)
+
+  1 passed (14.3s)

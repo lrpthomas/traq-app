@@ -11,8 +11,8 @@ project:
   version: 0.2.0
   status: in_development
   started: 2024-01-01
-  target_release: 2025-01-15
-  repository: https://github.com/your-org/traq-app
+  target_release: After Mac build and physical iPhone acceptance
+  repository: https://github.com/lrpthomas/traq-app
 
 # =============================================================================
 # TEAM & STAKEHOLDERS
@@ -99,26 +99,43 @@ features:
 
   - id: authentication
     name: User Authentication
-    status: not_started
-    progress: 0
-    description: Supabase Auth with Email + OAuth (Google, Apple)
-    blockers: []
+    status: in_progress
+    progress: null
+    description: Supabase Auth source and native callback/recovery tests exist; live provider/callback configuration and iPhone acceptance remain unverified.
+    blockers:
+      - auth-live-acceptance
 
   - id: cloud-sync
     name: Cloud Sync
-    status: not_started
-    progress: 0
-    description: Offline-first sync with conflict resolution
+    status: blocked
+    progress: null
+    description: Assessment upload queue and current-scope scheduling exist. Cloud recovery is an explicit nonfatal unavailable capability instead of counting unapplied rows; media stays local. Use Backup and Restore for full record transfer.
     blockers:
-      - authentication
+      - cloud-recovery
 
   - id: team-management
     name: Team Management
-    status: not_started
-    progress: 0
-    description: Teams, members, roles, and permissions
+    status: in_progress
+    progress: null
+    description: Team source exists; live multi-user and account-isolation acceptance remains unverified.
     blockers:
       - authentication
+
+  - id: canopy-exchange
+    name: CanopyGIS full assessment exchange
+    status: in_progress
+    progress: null
+    description: Explicit separate Canopy account/project connection with manual, automatic and reviewed modes. Full assessment/media payloads, scoped Dexie queues/baselines, CAS conflicts, editor recovery copies and completed history pass synthetic tests. Hosted RPC activation and iPhone acceptance are unverified.
+    blockers:
+      - canopy-live-acceptance
+
+  - id: field-toolbox
+    name: Assessment field toolbox
+    status: in_progress
+    progress: null
+    description: Measure, level, compass, GPS elevation and DBH readings persist with full metadata. DBH applies explicitly with units and previous-value history; completed assessments fork with all photos. Both PDF formats include a readings appendix and exact JSON attachment; backup and Canopy retain full readings. Browser/manual and synthetic sensor validation do not establish physical iPhone accuracy.
+    blockers:
+      - field-tool-device-acceptance
 
   - id: service-worker
     name: PWA Service Worker
@@ -130,27 +147,77 @@ features:
   - id: mobile-apps
     name: Mobile App Deployment
     status: blocked
-    progress: 20
-    description: iOS and Android apps via Capacitor
+    progress: null
+    description: >-
+      iOS and Android apps via Capacitor. The 2026-10-21 local Android debug work
+      has bounded native save/restart, backup and PDF evidence. A local calendar-date
+      default repair keeps new assessments on the device's day; existing timestamps
+      and records are retained. Current-source Mac compilation, signing and physical
+      device acceptance remain pending. Portable unsigned Mac build and source
+      preflight are documented in docs/2026-10-27_ios-preparation.md.
+      Percent completion is not measured.
     blockers:
-      - static-export-fix
-      - service-worker
+      - mac-ios-build
+      - ios-device-acceptance
+      - ios-release-signing
 
 # =============================================================================
 # KNOWN ISSUES & BLOCKERS
 # =============================================================================
 blockers:
   - id: static-export-fix
-    title: Static Export Missing generateStaticParams
+    title: Native static export now builds
     severity: critical
-    file: src/app/assessment/[id]/page.tsx
-    description: Dynamic route needs generateStaticParams() for Capacitor builds
-    status: open
+    file: src/app/assessment/edit/page.tsx
+    description: Query-based edit route and Next segment aliases pass native build; supersedes the old dynamic-route blocker.
+    status: resolved
 
   - id: no-auth
-    title: No Authentication System
+    title: Authentication source implemented
     severity: critical
-    description: Application has zero authentication - cannot deploy to production
+    description: Auth provider, pages and callback/recovery tests exist. Live configuration and native acceptance are tracked separately.
+    status: resolved
+
+  - id: auth-live-acceptance
+    title: Live native sign-in and recovery not accepted
+    severity: high
+    description: Verify Supabase callbacks, provider settings, Safari/native return and password recovery on the intended project and iPhone.
+    status: open
+
+  - id: cloud-recovery
+    title: Complete cloud recovery and account-safe sync
+    severity: high
+    description: Remote hydration, complete data mapping, account ownership/isolation, edits during in-flight queue acknowledgement and media sync are not accepted. Full sync separates recovery unavailability from upload failures; local backup and restore remain available.
+    status: open
+
+  - id: mac-ios-build
+    title: Current-source Xcode build not verified
+    severity: high
+    description: Run scripts/2026-10-27_check-ios-macos.sh on the provisioned Mac and retain its simulator and unsigned archive receipts.
+    status: open
+
+  - id: canopy-live-acceptance
+    title: Canopy exchange backend and device acceptance
+    severity: high
+    description: Install and validate the matching app_sync_list/app_sync_put backend in an approved environment, verify RLS and real Canopy login/project access, then exercise two-device exchange. Completed incoming edits remain review-only and documents over 8 MiB remain pending intact. Existing primary TRAQ cloud recovery is separate and unavailable.
+    status: open
+
+  - id: ios-device-acceptance
+    title: Physical iPhone storage and privacy acceptance
+    severity: high
+    description: Validate WKWebView persistence, permission denial, camera/location, export cancellation, backup/restore, force termination, upgrade and OS backup/data-protection behavior with synthetic records.
+    status: open
+
+  - id: field-tool-device-acceptance
+    title: Native field-tool build and measurement accuracy acceptance
+    severity: high
+    description: Compile the shared iOS field-tools plugin on the Mac, then verify camera/AR support, motion/location permission denial, magnetic versus true heading, GPS vertical accuracy, cancellation/backgrounding and physical-tape comparison on an iPhone. AR diameter is an estimate and never an automatic circumference measurement.
+    status: open
+
+  - id: ios-release-signing
+    title: Signed iPhone/TestFlight delivery not prepared
+    severity: high
+    description: Requires owner Apple team/account configuration, reviewed signing/provisioning, privacy metadata and approved distribution. Unsigned archive is not installable on an iPhone.
     status: open
 
   - id: alert-ux
@@ -166,10 +233,12 @@ blockers:
 # =============================================================================
 testing:
   unit_tests:
-    total: 86
-    passing: 86
+    total: 276
+    passing: 276
     failing: 0
-    coverage_percent: 25
+    coverage_percent: null
+    measured_at: 2026-10-27
+    note: Combined Vitest unit/component suite including synthetic Canopy exchange and toolbox persistence, DBH units/history, draft/photo preservation and PDF attachment checks; coverage, hosted acceptance and physical sensor accuracy were not measured.
 
   component_tests:
     total: 0
@@ -180,7 +249,9 @@ testing:
     target: 15
 
   e2e_tests:
-    total: 0
+    total: 3
+    passing: 3
+    note: Offline create/edit/PDF/photo/backup/restore, isolated Canopy connection UI, and toolbox DBH/manual/synthetic-sensor/reload/PDF/backup journeys with external traffic blocked or intercepted. Prior two journeys retain their earlier receipts; the toolbox journey was rerun for this patch.
     target: 10
 
 # =============================================================================
@@ -189,7 +260,7 @@ testing:
 deployments:
   - platform: web
     name: Web PWA
-    status: ready
+    status: in_progress
     url: null
 
   - platform: ios
@@ -229,20 +300,20 @@ phases:
 
   - id: phase-2
     name: Authentication System
-    status: not_started
+    status: in_progress
     week: 2-3
     tasks:
       - id: auth-provider
         name: Create auth context/provider
-        status: not_started
+        status: complete
 
       - id: auth-pages
         name: Create login/signup pages
-        status: not_started
+        status: complete
 
       - id: auth-middleware
         name: Implement auth middleware
-        status: not_started
+        status: in_progress
 
       - id: oauth-setup
         name: Configure OAuth providers
@@ -267,16 +338,16 @@ phases:
 
   - id: phase-4
     name: Cloud Sync
-    status: not_started
+    status: in_progress
     week: 4-5
     tasks:
       - id: sync-queue
         name: Create sync queue
-        status: not_started
+        status: complete
 
       - id: sync-logic
         name: Implement sync logic
-        status: not_started
+        status: in_progress
 
       - id: conflict-resolution
         name: Conflict resolution UI
@@ -288,12 +359,12 @@ phases:
 
   - id: phase-5
     name: Mobile Deployment
-    status: not_started
+    status: in_progress
     week: 5-6
     tasks:
       - id: fix-static-export
         name: Fix static export bug
-        status: not_started
+        status: complete
 
       - id: service-worker
         name: Implement service worker
@@ -301,6 +372,10 @@ phases:
 
       - id: native-projects
         name: Initialize iOS/Android
+        status: complete
+
+      - id: current-ios-build
+        name: Compile current source on Mac and accept on physical iPhone
         status: not_started
 
       - id: app-store-submit
@@ -332,9 +407,9 @@ phases:
 # SUPABASE CONFIGURATION
 # =============================================================================
 supabase:
-  project_id: pactyosvovffbhhhugox
-  region: us-east-1
-  url: https://pactyosvovffbhhhugox.supabase.co
+  project_id: kxjsvpqwdhmmczslbtgq
+  region: us-west-1
+  url: https://kxjsvpqwdhmmczslbtgq.supabase.co
 
   tables:
     - name: users
@@ -384,6 +459,6 @@ supabase:
 # METADATA
 # =============================================================================
 meta:
-  last_updated: 2024-12-04
-  updated_by: Claude Code AI
+  last_updated: 2026-10-27
+  updated_by: Codex
   schema_version: 1.0.0

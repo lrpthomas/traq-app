@@ -1,6 +1,8 @@
 import { PDFDocument } from 'pdf-lib';
 import type { Assessment, MediaAttachment, AppSettings } from '@/types/traq';
 import { db, initializeSettings } from '@/lib/db';
+import { exportFile } from '@/lib/2026-10-20_file-export';
+import { appendFieldReadingsPDF } from '@/lib/2026-10-27_field-readings-pdf';
 
 // VGK Colors (converted to RGB 0-1 range)
 const VGK_GOLD = { r: 180/255, g: 151/255, b: 90/255 };      // #B4975A
@@ -350,6 +352,7 @@ export async function generateFilledPDF(assessment: Assessment): Promise<Uint8Ar
   // form.flatten();
 
   // Return the PDF bytes
+  await appendFieldReadingsPDF(pdfDoc, assessment);
   return pdfDoc.save();
 }
 
@@ -394,21 +397,19 @@ function checkBox(
  */
 export async function downloadFilledPDF(assessment: Assessment) {
   const pdfBytes = await generateFilledPDF(assessment);
-  const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-
   const filename = `TRAQ-${assessment.header.treeSpecies || 'Assessment'}-${assessment.header.date || 'unknown'}.pdf`.replace(
     /[^a-zA-Z0-9.-]/g,
     '_'
   );
 
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // Browser: Blob download. Native: cache file + share/export chooser.
+  return exportFile({
+    data: pdfBytes,
+    filename,
+    mimeType: 'application/pdf',
+    title: 'TRAQ form PDF',
+    fallbackFilename: 'TRAQ-Assessment.pdf',
+  });
 }
 
 /**
@@ -1609,6 +1610,7 @@ export async function generateReportPDF(
   // ============================================
   // FOOTER ON ALL PAGES
   // ============================================
+  await appendFieldReadingsPDF(pdfDoc, assessment);
   const pages = pdfDoc.getPages();
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i];
@@ -1660,19 +1662,17 @@ export async function downloadReportPDF(assessment: Assessment) {
   }
 
   const pdfBytes = await generateReportPDF(assessment, mediaAttachments, settings);
-  const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-
   const filename = `TRAQ-Report-${assessment.header.treeSpecies || 'Assessment'}-${assessment.header.date || 'unknown'}.pdf`.replace(
     /[^a-zA-Z0-9.-]/g,
     '_'
   );
 
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // Browser: Blob download. Native: cache file + share/export chooser.
+  return exportFile({
+    data: pdfBytes,
+    filename,
+    mimeType: 'application/pdf',
+    title: 'TRAQ assessment report',
+    fallbackFilename: 'TRAQ-Report.pdf',
+  });
 }

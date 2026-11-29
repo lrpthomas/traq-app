@@ -1,0 +1,14 @@
+{
+  "synthetic_only": true,
+  "emulator": "emulator-5556",
+  "apk_version": "v2",
+  "checks_passed": 3,
+  "timezone": "America/Los_Angeles",
+  "default_date": "2026-10-21",
+  "client": "SYNTHETIC-TRAQ-CALENDAR-2026-10-21",
+  "actual_reopen_link": "/assessment/edit/?id=f57cf28e-299d-4fca-b6bc-f0fa1f919a73",
+  "platform": "android",
+  "physical_device_verified": false,
+  "source_log": "2026-10-21_native-calendar-check-v1.log",
+  "harness_correction": "Reopened through the app actual assessment/edit?id link after an initial guessed dynamic path failed; no record changes or data reset"
+}

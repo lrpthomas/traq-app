@@ -1,0 +1,538 @@
+{
+  "at": "2026-10-22T03:07:06.648Z",
+  "title": "TRAQ - Tree Risk Assessment",
+  "webviewUrl": "https://localhost/assessment/new/",
+  "result": {
+    "url": "https://localhost/assessment/new/",
+    "platform": "android",
+    "text": "Toggle menu\n1.Header & Tree Info\n2.Target Assessment\n3.Site Factors\n4.Tree Health\n5.Load Factors\n6.Crown & Branches\n7.Trunk\n8.Roots & Root Collar\n9.Risk Categorization\n10.Mitigation & Summary\nSection 1 of 10\nForm navigation\nHeader & Tree Info\n\nPage 1 - Field Assessment\n\nClient\n*\nDate\n*\nTime\n*\nAddress / Tree Location\n*\nTree No.\n*\nGPS Location\nFind My Location\n+\n−\n Leaflet | © OpenStreetMap\n\nMap imagery and address lookup need internet. Coordinates and manual entry work offline.\n\nClick \"Find My Location\" or tap the map to set the tree location.\n\nSheet #\n*\nof Total\n*\nTree Species\n*\nDBH (Diameter at Breast Height)\n*\nHeight\n*\nCrown Spread Dia.\n*\nAssessor(s)\n*\nTools Used\n*\nSelect tools used...\nTime Frame for Assessment\n*\nPrevious\nSaving...\nExport\nNext",
+    "controls": [
+      {
+        "i": 0,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Toggle menu"
+      },
+      {
+        "i": 1,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "1.Header & Tree Info"
+      },
+      {
+        "i": 2,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "2.Target Assessment"
+      },
+      {
+        "i": 3,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "3.Site Factors"
+      },
+      {
+        "i": 4,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "4.Tree Health"
+      },
+      {
+        "i": 5,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "5.Load Factors"
+      },
+      {
+        "i": 6,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "6.Crown & Branches"
+      },
+      {
+        "i": 7,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "7.Trunk"
+      },
+      {
+        "i": 8,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "8.Roots & Root Collar"
+      },
+      {
+        "i": 9,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "9.Risk Categorization"
+      },
+      {
+        "i": 10,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "10.Mitigation & Summary"
+      },
+      {
+        "i": 11,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 12,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 13,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.client",
+        "name": "",
+        "placeholder": "Client name",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 14,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 15,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 16,
+        "tag": "INPUT",
+        "type": "date",
+        "id": "header.date",
+        "name": "",
+        "placeholder": "",
+        "value": "2026-10-22",
+        "text": ""
+      },
+      {
+        "i": 17,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 18,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 19,
+        "tag": "INPUT",
+        "type": "time",
+        "id": "header.time",
+        "name": "",
+        "placeholder": "",
+        "value": "20:07",
+        "text": ""
+      },
+      {
+        "i": 20,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 21,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 22,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.addressTreeLocation",
+        "name": "",
+        "placeholder": "123 Main St, City, State",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 23,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 24,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 25,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.treeNo",
+        "name": "",
+        "placeholder": "e.g., 1, A1",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 26,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 27,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Find My Location"
+      },
+      {
+        "i": 28,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 29,
+        "tag": "INPUT",
+        "type": "number",
+        "id": "header.sheetNumber",
+        "name": "",
+        "placeholder": "",
+        "value": "1",
+        "text": ""
+      },
+      {
+        "i": 30,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 31,
+        "tag": "INPUT",
+        "type": "number",
+        "id": "header.sheetTotal",
+        "name": "",
+        "placeholder": "",
+        "value": "1",
+        "text": ""
+      },
+      {
+        "i": 32,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 33,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 34,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.treeSpecies",
+        "name": "",
+        "placeholder": "Start typing to search species...",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 35,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 36,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 37,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.dbh",
+        "name": "",
+        "placeholder": "e.g., 24 in",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 38,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 39,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 40,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.height",
+        "name": "",
+        "placeholder": "e.g., 50 ft",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 41,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 42,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 43,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.crownSpreadDia",
+        "name": "",
+        "placeholder": "e.g., 40 ft",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 44,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 45,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 46,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.assessors",
+        "name": "",
+        "placeholder": "Name(s) of assessor(s)",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 47,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 48,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 49,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Select tools used..."
+      },
+      {
+        "i": 50,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 51,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": ""
+      },
+      {
+        "i": 52,
+        "tag": "INPUT",
+        "type": "text",
+        "id": "header.timeFrame",
+        "name": "",
+        "placeholder": "e.g., 1 year",
+        "value": "1 year",
+        "text": ""
+      },
+      {
+        "i": 53,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Previous"
+      },
+      {
+        "i": 54,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Saving..."
+      },
+      {
+        "i": 55,
+        "tag": "BUTTON",
+        "type": "button",
+        "id": "radix-_r_u_",
+        "name": "",
+        "value": "",
+        "text": "Export"
+      },
+      {
+        "i": 56,
+        "tag": "BUTTON",
+        "type": "submit",
+        "id": "",
+        "name": "",
+        "value": "",
+        "text": "Next"
+      }
+    ]
+  }
+}

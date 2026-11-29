@@ -1,0 +1,781 @@
+{
+  "at": "2026-10-22T03:33:26.070Z",
+  "title": "TRAQ - Tree Risk Assessment",
+  "webviewUrl": "https://localhost/",
+  "result": [
+    {
+      "id": "618e2c1b-b72f-4e63-9eb7-f098c374ad3b",
+      "createdAt": "2026-10-22T03:07:03.441Z",
+      "updatedAt": "2026-10-22T03:15:32.731Z",
+      "status": "draft",
+      "gpsLocation": null,
+      "header": {
+        "client": "SYNTHETIC-TRAQ-2026-10-21",
+        "date": "2026-10-21",
+        "time": "20:07",
+        "addressTreeLocation": "SYNTHETIC OFFLINE SITE - NOT A REAL ADDRESS",
+        "treeNo": "SYN-TRAQ-20261021",
+        "sheetNumber": 1,
+        "sheetTotal": 1,
+        "treeSpecies": "SYNTHETIC TREE",
+        "dbh": "12 in",
+        "height": "21 ft",
+        "crownSpreadDia": "10 ft",
+        "assessors": "SYNTHETIC ASSESSOR",
+        "toolsUsed": "",
+        "timeFrame": "1 year"
+      },
+      "targets": [
+        {
+          "id": "f904f16a-d288-4b00-a47f-417216ec28eb",
+          "targetNumber": 1,
+          "targetDescription": "",
+          "targetProtection": "",
+          "targetZone": {
+            "withinDripLine": false,
+            "within1xHt": false,
+            "within1_5xHt": false
+          },
+          "occupancyRate": null,
+          "practicalToMoveTarget": null,
+          "restrictionPractical": null
+        }
+      ],
+      "siteFactors": {
+        "historyOfFailures": "",
+        "topography": {
+          "flat": false,
+          "slopePercent": null,
+          "aspect": ""
+        },
+        "siteChanges": {
+          "none": true,
+          "gradeChange": false,
+          "siteClearing": false,
+          "changedSoilHydrology": false,
+          "rootCuts": false,
+          "describe": ""
+        },
+        "soilConditions": {
+          "limitedVolume": false,
+          "saturated": false,
+          "shallow": false,
+          "compacted": false,
+          "pavementOverRootsPercent": null,
+          "describe": ""
+        },
+        "prevailingWindDirection": "",
+        "commonWeather": {
+          "strongWinds": false,
+          "ice": false,
+          "snow": false,
+          "heavyRain": false,
+          "describe": ""
+        }
+      },
+      "treeHealth": {
+        "vigor": null,
+        "foliage": {
+          "noneSeasonal": false,
+          "noneDead": false,
+          "normalPercent": null,
+          "chloroticPercent": null,
+          "necroticPercent": null
+        },
+        "pestsBiotic": "",
+        "abiotic": "",
+        "speciesFailureProfile": {
+          "branches": false,
+          "trunk": false,
+          "roots": false,
+          "describe": ""
+        }
+      },
+      "loadFactors": {
+        "windExposure": null,
+        "windFunneling": "",
+        "relativeCrownSize": null,
+        "crownDensity": null,
+        "interiorBranches": null,
+        "vinesMistletoeMoss": "",
+        "recentOrExpectedChangeInLoadFactors": ""
+      },
+      "crownAndBranches": {
+        "unbalancedCrown": false,
+        "lcrPercent": null,
+        "deadTwigsBranches": {
+          "present": false,
+          "percentOverall": null,
+          "maxDia": ""
+        },
+        "brokenHangers": {
+          "present": false,
+          "number": null,
+          "maxDia": ""
+        },
+        "overExtendedBranches": false,
+        "pruningHistory": {
+          "crownCleaned": false,
+          "thinned": false,
+          "raised": false,
+          "reduced": false,
+          "topped": false,
+          "lionTailed": false,
+          "flushCuts": false,
+          "other": ""
+        },
+        "cracks": {
+          "present": false,
+          "describe": ""
+        },
+        "lightningDamage": false,
+        "codominant": {
+          "present": false,
+          "describe": ""
+        },
+        "includedBark": false,
+        "weakAttachments": {
+          "present": false,
+          "describe": ""
+        },
+        "cavityNestHole": {
+          "present": false,
+          "percentCirc": null
+        },
+        "previousBranchFailures": {
+          "present": false,
+          "describe": ""
+        },
+        "similarBranchesPresent": false,
+        "deadMissingBark": false,
+        "cankersGallsBurls": false,
+        "sapwoodDamageDecay": false,
+        "conks": false,
+        "heartwoodDecay": {
+          "present": false,
+          "describe": ""
+        },
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "failureAssessments": [
+          {
+            "id": "7360a03b-654d-4ea8-a14e-5a181502f6f0",
+            "partSize": "",
+            "fallDistance": "",
+            "loadOnDefect": null,
+            "likelihoodOfFailure": null
+          }
+        ]
+      },
+      "trunk": {
+        "deadMissingBark": false,
+        "abnormalBarkTextureColor": false,
+        "codominantStems": false,
+        "includedBark": false,
+        "cracks": false,
+        "sapwoodDamageDecay": false,
+        "cankersGallsBurls": false,
+        "sapOoze": false,
+        "lightningDamage": false,
+        "heartwoodDecay": false,
+        "conksMushrooms": false,
+        "cavityNestHole": {
+          "present": false,
+          "percentCirc": null,
+          "depth": ""
+        },
+        "poorTaper": false,
+        "lean": {
+          "present": false,
+          "degrees": null,
+          "corrected": ""
+        },
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "partSize": "",
+        "fallDistance": "",
+        "loadOnDefect": null,
+        "likelihoodOfFailure": null
+      },
+      "rootsAndRootCollar": {
+        "collarBuriedNotVisible": false,
+        "depth": "",
+        "stemGirdling": false,
+        "dead": false,
+        "decay": false,
+        "conksMushrooms": false,
+        "ooze": false,
+        "cavity": {
+          "present": false,
+          "percentCirc": null
+        },
+        "cracks": false,
+        "cutDamagedRoots": {
+          "present": false,
+          "distanceFromTrunk": ""
+        },
+        "rootPlateLifting": false,
+        "soilWeakness": false,
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "partSize": "",
+        "fallDistance": "",
+        "loadOnDefect": null,
+        "likelihoodOfFailure": null
+      },
+      "riskRows": [
+        {
+          "id": "161f78a3-bdff-4957-b2e8-5e2c1004a443",
+          "target": "",
+          "treePart": null,
+          "conditionsOfConcern": "",
+          "likelihoodOfFailure": null,
+          "likelihoodOfImpact": null,
+          "failureAndImpact": null,
+          "consequences": null,
+          "riskRating": null
+        }
+      ],
+      "notes": "",
+      "mitigationOptions": [
+        {
+          "id": "9453e95c-5657-42a6-ba2e-4c55ece843eb",
+          "optionNumber": 1,
+          "description": "",
+          "residualRisk": null
+        }
+      ],
+      "overallTreeRiskRating": null,
+      "overallResidualRisk": null,
+      "recommendedInspectionInterval": "",
+      "dataStatus": "preliminary",
+      "advancedAssessmentNeeded": false,
+      "advancedAssessmentTypeReason": "",
+      "inspectionLimitations": {
+        "none": true,
+        "visibility": false,
+        "access": false,
+        "vines": false,
+        "rootCollarBuried": false,
+        "describe": ""
+      },
+      "mediaIds": []
+    },
+    {
+      "id": "8b6c8edb-1abd-418f-af0c-0986ae1d0315",
+      "createdAt": "2026-10-22T03:29:51.924Z",
+      "updatedAt": "2026-10-22T03:29:51.924Z",
+      "status": "draft",
+      "header": {
+        "client": "SYNTHETIC-TRAQ-RESTORE-2026-10-21",
+        "date": "2026-10-21",
+        "time": "20:07",
+        "addressTreeLocation": "SYNTHETIC OFFLINE SITE - NOT A REAL ADDRESS",
+        "treeNo": "SYN-RESTORE-20261021",
+        "sheetNumber": 1,
+        "sheetTotal": 1,
+        "treeSpecies": "SYNTHETIC TREE",
+        "dbh": "12 in",
+        "height": "21 ft",
+        "crownSpreadDia": "10 ft",
+        "assessors": "SYNTHETIC ASSESSOR",
+        "toolsUsed": "",
+        "timeFrame": "1 year"
+      },
+      "targets": [
+        {
+          "id": "f904f16a-d288-4b00-a47f-417216ec28eb",
+          "targetNumber": 1,
+          "targetDescription": "",
+          "targetProtection": "",
+          "targetZone": {
+            "withinDripLine": false,
+            "within1xHt": false,
+            "within1_5xHt": false
+          },
+          "occupancyRate": null,
+          "practicalToMoveTarget": null,
+          "restrictionPractical": null
+        }
+      ],
+      "siteFactors": {
+        "historyOfFailures": "",
+        "topography": {
+          "flat": false,
+          "slopePercent": null,
+          "aspect": ""
+        },
+        "siteChanges": {
+          "none": true,
+          "gradeChange": false,
+          "siteClearing": false,
+          "changedSoilHydrology": false,
+          "rootCuts": false,
+          "describe": ""
+        },
+        "soilConditions": {
+          "limitedVolume": false,
+          "saturated": false,
+          "shallow": false,
+          "compacted": false,
+          "pavementOverRootsPercent": null,
+          "describe": ""
+        },
+        "prevailingWindDirection": "",
+        "commonWeather": {
+          "strongWinds": false,
+          "ice": false,
+          "snow": false,
+          "heavyRain": false,
+          "describe": ""
+        }
+      },
+      "treeHealth": {
+        "vigor": null,
+        "foliage": {
+          "noneSeasonal": false,
+          "noneDead": false,
+          "normalPercent": null,
+          "chloroticPercent": null,
+          "necroticPercent": null
+        },
+        "pestsBiotic": "",
+        "abiotic": "",
+        "speciesFailureProfile": {
+          "branches": false,
+          "trunk": false,
+          "roots": false,
+          "describe": ""
+        }
+      },
+      "loadFactors": {
+        "windExposure": null,
+        "windFunneling": "",
+        "relativeCrownSize": null,
+        "crownDensity": null,
+        "interiorBranches": null,
+        "vinesMistletoeMoss": "",
+        "recentOrExpectedChangeInLoadFactors": ""
+      },
+      "crownAndBranches": {
+        "unbalancedCrown": false,
+        "lcrPercent": null,
+        "deadTwigsBranches": {
+          "present": false,
+          "percentOverall": null,
+          "maxDia": ""
+        },
+        "brokenHangers": {
+          "present": false,
+          "number": null,
+          "maxDia": ""
+        },
+        "overExtendedBranches": false,
+        "pruningHistory": {
+          "crownCleaned": false,
+          "thinned": false,
+          "raised": false,
+          "reduced": false,
+          "topped": false,
+          "lionTailed": false,
+          "flushCuts": false,
+          "other": ""
+        },
+        "cracks": {
+          "present": false,
+          "describe": ""
+        },
+        "lightningDamage": false,
+        "codominant": {
+          "present": false,
+          "describe": ""
+        },
+        "includedBark": false,
+        "weakAttachments": {
+          "present": false,
+          "describe": ""
+        },
+        "cavityNestHole": {
+          "present": false,
+          "percentCirc": null
+        },
+        "previousBranchFailures": {
+          "present": false,
+          "describe": ""
+        },
+        "similarBranchesPresent": false,
+        "deadMissingBark": false,
+        "cankersGallsBurls": false,
+        "sapwoodDamageDecay": false,
+        "conks": false,
+        "heartwoodDecay": {
+          "present": false,
+          "describe": ""
+        },
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "failureAssessments": [
+          {
+            "id": "7360a03b-654d-4ea8-a14e-5a181502f6f0",
+            "partSize": "",
+            "fallDistance": "",
+            "loadOnDefect": null,
+            "likelihoodOfFailure": null
+          }
+        ]
+      },
+      "trunk": {
+        "deadMissingBark": false,
+        "abnormalBarkTextureColor": false,
+        "codominantStems": false,
+        "includedBark": false,
+        "cracks": false,
+        "sapwoodDamageDecay": false,
+        "cankersGallsBurls": false,
+        "sapOoze": false,
+        "lightningDamage": false,
+        "heartwoodDecay": false,
+        "conksMushrooms": false,
+        "cavityNestHole": {
+          "present": false,
+          "percentCirc": null,
+          "depth": ""
+        },
+        "poorTaper": false,
+        "lean": {
+          "present": false,
+          "degrees": null,
+          "corrected": ""
+        },
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "partSize": "",
+        "fallDistance": "",
+        "loadOnDefect": null,
+        "likelihoodOfFailure": null
+      },
+      "rootsAndRootCollar": {
+        "collarBuriedNotVisible": false,
+        "depth": "",
+        "stemGirdling": false,
+        "dead": false,
+        "decay": false,
+        "conksMushrooms": false,
+        "ooze": false,
+        "cavity": {
+          "present": false,
+          "percentCirc": null
+        },
+        "cracks": false,
+        "cutDamagedRoots": {
+          "present": false,
+          "distanceFromTrunk": ""
+        },
+        "rootPlateLifting": false,
+        "soilWeakness": false,
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "partSize": "",
+        "fallDistance": "",
+        "loadOnDefect": null,
+        "likelihoodOfFailure": null
+      },
+      "riskRows": [
+        {
+          "id": "161f78a3-bdff-4957-b2e8-5e2c1004a443",
+          "target": "",
+          "treePart": null,
+          "conditionsOfConcern": "",
+          "likelihoodOfFailure": null,
+          "likelihoodOfImpact": null,
+          "failureAndImpact": null,
+          "consequences": null,
+          "riskRating": null
+        }
+      ],
+      "notes": "",
+      "mitigationOptions": [
+        {
+          "id": "9453e95c-5657-42a6-ba2e-4c55ece843eb",
+          "optionNumber": 1,
+          "description": "",
+          "residualRisk": null
+        }
+      ],
+      "overallTreeRiskRating": null,
+      "overallResidualRisk": null,
+      "recommendedInspectionInterval": "",
+      "dataStatus": "preliminary",
+      "advancedAssessmentNeeded": false,
+      "advancedAssessmentTypeReason": "",
+      "inspectionLimitations": {
+        "none": true,
+        "visibility": false,
+        "access": false,
+        "vines": false,
+        "rootCollarBuried": false,
+        "describe": ""
+      },
+      "mediaIds": [],
+      "gpsLocation": null
+    },
+    {
+      "id": "b28960f4-cff0-4c22-8ad6-42385f81e37f",
+      "createdAt": "2026-10-20T11:28:29.394Z",
+      "updatedAt": "2026-10-20T11:28:36.507Z",
+      "status": "draft",
+      "gpsLocation": null,
+      "header": {
+        "client": "Native Synthetic Client",
+        "date": "2026-10-20",
+        "time": "04:28",
+        "addressTreeLocation": "Synthetic Native Location",
+        "treeNo": "NATIVE-SYN-1",
+        "sheetNumber": 1,
+        "sheetTotal": 1,
+        "treeSpecies": "",
+        "dbh": "",
+        "height": "",
+        "crownSpreadDia": "",
+        "assessors": "",
+        "toolsUsed": "",
+        "timeFrame": "1 year"
+      },
+      "targets": [
+        {
+          "id": "47529f33-618a-4cba-8ff3-1e4626ed4b6f",
+          "targetNumber": 1,
+          "targetDescription": "",
+          "targetProtection": "",
+          "targetZone": {
+            "withinDripLine": false,
+            "within1xHt": false,
+            "within1_5xHt": false
+          },
+          "occupancyRate": null,
+          "practicalToMoveTarget": null,
+          "restrictionPractical": null
+        }
+      ],
+      "siteFactors": {
+        "historyOfFailures": "",
+        "topography": {
+          "flat": false,
+          "slopePercent": null,
+          "aspect": ""
+        },
+        "siteChanges": {
+          "none": true,
+          "gradeChange": false,
+          "siteClearing": false,
+          "changedSoilHydrology": false,
+          "rootCuts": false,
+          "describe": ""
+        },
+        "soilConditions": {
+          "limitedVolume": false,
+          "saturated": false,
+          "shallow": false,
+          "compacted": false,
+          "pavementOverRootsPercent": null,
+          "describe": ""
+        },
+        "prevailingWindDirection": "",
+        "commonWeather": {
+          "strongWinds": false,
+          "ice": false,
+          "snow": false,
+          "heavyRain": false,
+          "describe": ""
+        }
+      },
+      "treeHealth": {
+        "vigor": null,
+        "foliage": {
+          "noneSeasonal": false,
+          "noneDead": false,
+          "normalPercent": null,
+          "chloroticPercent": null,
+          "necroticPercent": null
+        },
+        "pestsBiotic": "",
+        "abiotic": "",
+        "speciesFailureProfile": {
+          "branches": false,
+          "trunk": false,
+          "roots": false,
+          "describe": ""
+        }
+      },
+      "loadFactors": {
+        "windExposure": null,
+        "windFunneling": "",
+        "relativeCrownSize": null,
+        "crownDensity": null,
+        "interiorBranches": null,
+        "vinesMistletoeMoss": "",
+        "recentOrExpectedChangeInLoadFactors": ""
+      },
+      "crownAndBranches": {
+        "unbalancedCrown": false,
+        "lcrPercent": null,
+        "deadTwigsBranches": {
+          "present": false,
+          "percentOverall": null,
+          "maxDia": ""
+        },
+        "brokenHangers": {
+          "present": false,
+          "number": null,
+          "maxDia": ""
+        },
+        "overExtendedBranches": false,
+        "pruningHistory": {
+          "crownCleaned": false,
+          "thinned": false,
+          "raised": false,
+          "reduced": false,
+          "topped": false,
+          "lionTailed": false,
+          "flushCuts": false,
+          "other": ""
+        },
+        "cracks": {
+          "present": false,
+          "describe": ""
+        },
+        "lightningDamage": false,
+        "codominant": {
+          "present": false,
+          "describe": ""
+        },
+        "includedBark": false,
+        "weakAttachments": {
+          "present": false,
+          "describe": ""
+        },
+        "cavityNestHole": {
+          "present": false,
+          "percentCirc": null
+        },
+        "previousBranchFailures": {
+          "present": false,
+          "describe": ""
+        },
+        "similarBranchesPresent": false,
+        "deadMissingBark": false,
+        "cankersGallsBurls": false,
+        "sapwoodDamageDecay": false,
+        "conks": false,
+        "heartwoodDecay": {
+          "present": false,
+          "describe": ""
+        },
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "failureAssessments": [
+          {
+            "id": "fbbe688f-dd8f-4175-b6d9-7b747eb69428",
+            "partSize": "",
+            "fallDistance": "",
+            "loadOnDefect": null,
+            "likelihoodOfFailure": null
+          }
+        ]
+      },
+      "trunk": {
+        "deadMissingBark": false,
+        "abnormalBarkTextureColor": false,
+        "codominantStems": false,
+        "includedBark": false,
+        "cracks": false,
+        "sapwoodDamageDecay": false,
+        "cankersGallsBurls": false,
+        "sapOoze": false,
+        "lightningDamage": false,
+        "heartwoodDecay": false,
+        "conksMushrooms": false,
+        "cavityNestHole": {
+          "present": false,
+          "percentCirc": null,
+          "depth": ""
+        },
+        "poorTaper": false,
+        "lean": {
+          "present": false,
+          "degrees": null,
+          "corrected": ""
+        },
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "partSize": "",
+        "fallDistance": "",
+        "loadOnDefect": null,
+        "likelihoodOfFailure": null
+      },
+      "rootsAndRootCollar": {
+        "collarBuriedNotVisible": false,
+        "depth": "",
+        "stemGirdling": false,
+        "dead": false,
+        "decay": false,
+        "conksMushrooms": false,
+        "ooze": false,
+        "cavity": {
+          "present": false,
+          "percentCirc": null
+        },
+        "cracks": false,
+        "cutDamagedRoots": {
+          "present": false,
+          "distanceFromTrunk": ""
+        },
+        "rootPlateLifting": false,
+        "soilWeakness": false,
+        "responseGrowth": "",
+        "conditionsOfConcern": "",
+        "partSize": "",
+        "fallDistance": "",
+        "loadOnDefect": null,
+        "likelihoodOfFailure": null
+      },
+      "riskRows": [
+        {
+          "id": "ef1b4c47-b94d-49e0-9bef-db31a564477d",
+          "target": "",
+          "treePart": null,
+          "conditionsOfConcern": "",
+          "likelihoodOfFailure": null,
+          "likelihoodOfImpact": null,
+          "failureAndImpact": null,
+          "consequences": null,
+          "riskRating": null
+        }
+      ],
+      "notes": "",
+      "mitigationOptions": [
+        {
+          "id": "dad32309-5833-465f-9f8c-4de4922a57a1",
+          "optionNumber": 1,
+          "description": "",
+          "residualRisk": null
+        }
+      ],
+      "overallTreeRiskRating": null,
+      "overallResidualRisk": null,
+      "recommendedInspectionInterval": "",
+      "dataStatus": "preliminary",
+      "advancedAssessmentNeeded": false,
+      "advancedAssessmentTypeReason": "",
+      "inspectionLimitations": {
+        "none": true,
+        "visibility": false,
+        "access": false,
+        "vines": false,
+        "rootCollarBuried": false,
+        "describe": ""
+      },
+      "mediaIds": []
+    }
+  ]
+}

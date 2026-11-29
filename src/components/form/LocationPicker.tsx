@@ -1,6 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import 'leaflet/dist/leaflet.css';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { MapPin, Navigation, Info, Copy, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,23 +48,17 @@ export function LocationPicker({
   // Initialize Leaflet map
   useEffect(() => {
     if (typeof window === 'undefined' || !mapRef.current || mapInstanceRef.current) return;
+    let disposed = false;
 
     // Dynamically import Leaflet (client-side only)
     import('leaflet').then((L) => {
-      // Import Leaflet CSS
-      if (!document.querySelector('link[href*="leaflet.css"]')) {
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-        document.head.appendChild(link);
-      }
-
+      if (disposed || !mapRef.current) return;
       // Fix default marker icon issue in Leaflet with bundlers
       delete (L.Icon.Default.prototype as unknown as Record<string, unknown>)._getIconUrl;
       L.Icon.Default.mergeOptions({
-        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+        iconRetinaUrl: markerIconRetina.src,
+        iconUrl: markerIcon.src,
+        shadowUrl: markerShadow.src,
       });
 
       // Default to center of USA if no location
@@ -127,6 +125,7 @@ export function LocationPicker({
     });
 
     return () => {
+      disposed = true;
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -289,7 +288,7 @@ export function LocationPicker({
     if (enabled && location?.address) {
       onCopyToAddressRef.current(location.address);
     }
-  }, [location?.address]);
+  }, [location]);
 
   // Manual copy button
   const handleManualCopy = useCallback(() => {
@@ -298,7 +297,7 @@ export function LocationPicker({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
-  }, [location?.address]);
+  }, [location]);
 
   return (
     <div className="rounded-lg bg-muted border border-border p-4 space-y-4">
@@ -351,9 +350,12 @@ export function LocationPicker({
       {/* Map */}
       <div
         ref={mapRef}
-        className="h-48 rounded-md border border-border bg-card z-0"
+        className="h-48 overflow-hidden isolate rounded-md border border-border bg-card z-0"
         style={{ minHeight: '192px' }}
       />
+      <p className="text-xs text-muted-foreground">
+        Map imagery and address lookup need internet. Coordinates and manual entry work offline.
+      </p>
       {!mapLoaded && (
         <div className="h-48 rounded-md border border-border bg-muted flex items-center justify-center -mt-52 relative z-10">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

@@ -21,6 +21,10 @@ const eslintConfig = defineConfig([
     // Mobile build artifacts
     "android/**",
     "ios/**",
+    // Generated acceptance evidence, including extracted/minified APK web assets.
+    "test-results/**",
+    "playwright-report/**",
+    "artifacts/**",
   ]),
 ]);
 

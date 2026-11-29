@@ -1,0 +1,19 @@
+{
+  "atUtc": "2026-10-22T03:34:48.2747435Z",
+  "device": "emulator-5554",
+  "releasedToParent": true,
+  "deviceState": "device",
+  "testPackage": "com.traq.app",
+  "testPackageStopped": true,
+  "probePort9239Removed": true,
+  "homeRequested": true,
+  "wifiOn": "0",
+  "mobileData": "0",
+  "finalProcessErrorMatches": 0,
+  "syntheticAssessmentCount": 3,
+  "originalTwoRecordsExactlyUnchanged": true,
+  "sourceEditsInThisAcceptanceExtension": [],
+  "receipt": "docs/2026-10-21_traq-native-extended-acceptance.md",
+  "openHistoricalDefect": "Current tested APK initially defaults date to UTC; parent owns repair and later APK verification on 5556.",
+  "formsRetest": "Parent reports Forms fix native acceptance passed on 5556; not independently rerun here."
+}

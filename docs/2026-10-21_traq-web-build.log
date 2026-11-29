@@ -1,0 +1,60 @@
+
+> traq-app@0.1.0 prebuild
+> npm run generate:types && npm run sync:species
+
+
+> traq-app@0.1.0 generate:types
+> node scripts/generate-species-types.js
+
+Generating TypeScript types from tree-species.csv...
+Generated C:\Users\CodyThomas\projects\traq-app\src\types\species.ts
+  - 266 species
+  - 51 families
+
+> traq-app@0.1.0 sync:species
+> node scripts/2026-10-20_sync-species.mjs
+
+Synced tree species data.
+
+> traq-app@0.1.0 build
+> next build
+
+▲ Next.js 16.4.2 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 1361ms
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+✓ Compiled successfully in 33.6s
+  Running TypeScript ...
+  Finished TypeScript in 28.5s ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/12) ...
+  Generating static pages using 7 workers (3/12) 
+  Generating static pages using 7 workers (6/12) 
+  Generating static pages using 7 workers (9/12) 
+✓ Generating static pages using 7 workers (12/12) in 1370ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /assessment/edit
+├ ○ /assessment/new
+├ ○ /auth/callback
+├ ○ /login
+├ ○ /reset-password
+├ ○ /settings
+├ ○ /signup
+└ ○ /team/settings
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)  prerendered as static content
+
