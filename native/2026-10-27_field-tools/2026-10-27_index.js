@@ -49,7 +49,7 @@ export async function openTool(kind, options = {}) {
     options.signal?.addEventListener('abort', aborted, { once: true });
     dialog.append(heading);
     if (options.initial) dialog.append(element('p', 'Previous: ' + formatReading(options.initial, options)));
-    const nativeAvailable = Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('LRPFieldTools');
+    const nativeAvailable = (Capacitor.getPlatform() === 'ios' || Capacitor.getPlatform() === 'android') && Capacitor.isPluginAvailable('LRPFieldTools');
     const nativeCapture = async (toolKind, purpose) => {
       if (nativeBusy || closed) return null;
       nativeBusy = true; stopSensor(); status.textContent = 'Native capture opened. Record explicitly to return a reading.';
@@ -85,7 +85,7 @@ export async function openTool(kind, options = {}) {
         status.textContent = 'AR edge-to-edge estimate. Compare with a physical tape when accuracy matters.';
       }));
     } else {
-      const help = { measure: 'Use two camera endpoints on a supported iPhone, or enter a measured distance. Camera results are estimates.', level: 'Place the phone along the surface. Device readings are estimates; saved values include the axis and reference.', compass: 'Heading depends on its north reference. Metal and electrical equipment can disturb a magnetic reading.', elevation: 'GPS elevation includes vertical uncertainty. It is not tree height or elevation relative to this tree.' };
+      const help = { measure: 'Use two camera endpoints on a supported device, or enter a measured distance. Camera results are estimates.', level: 'Place the phone along the surface. Device readings are estimates; saved values include the axis and reference.', compass: 'Heading depends on its north reference. Metal and electrical equipment can disturb a magnetic reading.', elevation: 'GPS elevation includes vertical uncertainty. It is not tree height or elevation relative to this tree.' };
       dialog.append(element('p', help[kind]));
       const capture = button(nativeAvailable ? (kind === 'measure' ? 'Open camera tape' : 'Open device ' + labels[kind].toLowerCase()) : 'Read browser sensor', async () => {
         if (nativeAvailable) {
@@ -93,7 +93,7 @@ export async function openTool(kind, options = {}) {
           candidate = reading; manual.value = String(reading.value / scales[units.value]); status.textContent = formatReading(reading, options); return;
         }
         stopSensor(); candidate = null; const attempt = ++sensorGeneration;
-        if (kind === 'measure') { status.textContent = 'Camera AR capture requires the native iOS build on supported hardware. Manual entry is available here.'; return; }
+        if (kind === 'measure') { status.textContent = 'Camera AR capture requires a native build on supported hardware. Manual entry is available here.'; return; }
         if (kind === 'elevation') {
           if (!navigator.geolocation) { status.textContent = 'Location is unavailable. Enter a measured elevation manually.'; return; }
           let canceled = false; stopSensor = () => { canceled = true; };

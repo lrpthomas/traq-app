@@ -1,6 +1,6 @@
 export const FIELD_TOOL_KINDS = Object.freeze(['measure', 'level', 'compass', 'elevation', 'dbh']);
 export const DEFAULT_DBH_HEIGHT_M = 1.3716;
-const METHODS = ['manual', 'arkit-raycast', 'core-motion', 'core-location-heading', 'core-location-altitude', 'device-orientation', 'browser-geolocation', 'dbh-circumference', 'dbh-diameter'];
+const METHODS = ['manual', 'arkit-raycast', 'arcore-raycast', 'core-motion', 'android-sensor-level', 'core-location-heading', 'android-sensor-heading', 'core-location-altitude', 'android-location-altitude', 'device-orientation', 'browser-geolocation', 'dbh-circumference', 'dbh-diameter'];
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
 function finite(value) { return typeof value === 'number' && Number.isFinite(value); }
 function json(value, depth = 0) {
@@ -17,7 +17,7 @@ export function validateReading(value, expectedKind) {
   if (!plain(value) || value.schemaVersion !== 1 || !FIELD_TOOL_KINDS.includes(value.kind) || (expectedKind && value.kind !== expectedKind)) throw Error('Unsupported field reading type or version.');
   if (typeof value.id !== 'string' || !value.id || value.id.length > 200 || typeof value.capturedAt !== 'string' || !Number.isFinite(Date.parse(value.capturedAt))) throw Error('Reading identity and timestamp are required.');
   if (!finite(value.value) || !METHODS.includes(value.method) || typeof value.estimated !== 'boolean' || !plain(value.details)) throw Error('Reading value, method and metadata are required.');
-  const methods = { measure: ['manual', 'arkit-raycast'], level: ['manual', 'core-motion', 'device-orientation'], compass: ['manual', 'core-location-heading', 'device-orientation'], elevation: ['manual', 'core-location-altitude', 'browser-geolocation'], dbh: ['dbh-circumference', 'dbh-diameter'] };
+  const methods = { measure: ['manual', 'arkit-raycast', 'arcore-raycast'], level: ['manual', 'core-motion', 'device-orientation', 'android-sensor-level'], compass: ['manual', 'core-location-heading', 'device-orientation', 'android-sensor-heading'], elevation: ['manual', 'core-location-altitude', 'browser-geolocation', 'android-location-altitude'], dbh: ['dbh-circumference', 'dbh-diameter'] };
   if (!methods[value.kind].includes(value.method)) throw Error('Capture method does not match the field tool.');
   const units = ['level', 'compass'].includes(value.kind) ? 'deg' : 'm';
   if (value.unit !== units) throw Error('Reading canonical unit does not match its tool.');

@@ -6,9 +6,14 @@ def traqKeystoreFile = System.getenv("KEYSTORE_FILE") ?: project.findProperty("K
 def traqKeystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: project.findProperty("KEYSTORE_PASSWORD")
 def traqKeyAlias = System.getenv("KEY_ALIAS") ?: project.findProperty("KEY_ALIAS")
 def traqKeyPassword = System.getenv("KEY_PASSWORD") ?: project.findProperty("KEY_PASSWORD")
-def traqSigned = traqKeystoreFile != null && traqKeystorePassword != null && traqKeyAlias != null && traqKeyPassword != null
+def traqSigningInputs = [traqKeystoreFile, traqKeystorePassword, traqKeyAlias, traqKeyPassword]
+def traqProvidedCount = traqSigningInputs.count { it != null && it.toString().trim() != '' }
+if (traqProvidedCount > 0 && traqProvidedCount < 4) {
+    throw new GradleException("Incomplete Android release signing configuration: provide all 4 of KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD or leave all 4 unset.")
+}
+def traqSigned = traqProvidedCount == 4
 def traqVersionCodeValue = Integer.parseInt((project.findProperty("traqVersionCode") ?: "1").toString())
-def traqVersionNameValue = (project.findProperty("traqVersionName") ?: "1.0").toString()
+def traqVersionNameValue = (project.findProperty("traqVersionName") ?: "1.0.0").toString()
 
 android {
     namespace "com.traq.app"

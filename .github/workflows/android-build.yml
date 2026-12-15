@@ -61,7 +61,7 @@ jobs:
   release-android:
     runs-on: ubuntu-latest
     needs: build-android
-    if: github.ref == 'refs/heads/master' && vars.ANDROID_SIGNING_ENABLED == 'true'
+    if: (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/v1.0.0-store-prep') && vars.ANDROID_SIGNING_ENABLED == 'true'
 
     steps:
       - name: Checkout repository
@@ -90,6 +90,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED: ${{ vars.NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED || 'false' }}
 
       - name: Sync Capacitor Android
         run: npx cap sync android
@@ -110,7 +111,7 @@ jobs:
           chmod +x gradlew
           ./gradlew bundleRelease assembleRelease \
             -PtraqVersionCode=${{ github.run_number }} \
-            -PtraqVersionName=1.0.${{ github.run_number }}
+            -PtraqVersionName=1.0.0
 
       - name: Verify the APK is actually signed
         run: |

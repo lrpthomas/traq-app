@@ -6,7 +6,20 @@ export interface FieldReading {
   value: number;
   unit: 'm' | 'deg';
   capturedAt: string;
-  method: 'manual' | 'arkit-raycast' | 'core-motion' | 'core-location-heading' | 'core-location-altitude' | 'device-orientation' | 'browser-geolocation' | 'dbh-circumference' | 'dbh-diameter';
+  method:
+    | 'manual'
+    | 'arkit-raycast'
+    | 'arcore-raycast'
+    | 'core-motion'
+    | 'android-sensor-level'
+    | 'core-location-heading'
+    | 'android-sensor-heading'
+    | 'core-location-altitude'
+    | 'android-location-altitude'
+    | 'device-orientation'
+    | 'browser-geolocation'
+    | 'dbh-circumference'
+    | 'dbh-diameter';
   estimated: boolean;
   details: Record<string, unknown>;
   [key: string]: unknown;

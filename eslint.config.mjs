@@ -21,6 +21,8 @@ const eslintConfig = defineConfig([
     // Mobile build artifacts
     "android/**",
     "ios/**",
+    // Supabase Deno edge functions
+    "supabase/**",
     // Generated acceptance evidence, including extracted/minified APK web assets.
     "test-results/**",
     "playwright-report/**",

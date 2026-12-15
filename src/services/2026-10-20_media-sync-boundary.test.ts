@@ -147,14 +147,32 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
 // ── Tests ───────────────────────────────────────────────────────────────────
 
 describe('release flag', () => {
-  it('cloud media sync is compiled off for offline-first v1', () => {
+  it('cloud media sync defaults to off when NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED is unset or false', async () => {
     expect(CLOUD_MEDIA_SYNC_ENABLED).toBe(false);
+
+    vi.stubEnv('NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED', 'false');
+    vi.resetModules();
+    const disabledMod = await import('./syncService');
+    expect(disabledMod.CLOUD_MEDIA_SYNC_ENABLED).toBe(false);
+  });
+
+  it('enables cloud media sync when NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED is "true"', async () => {
+    vi.stubEnv('NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED', 'true');
+    vi.resetModules();
+    const enabledMod = await import('./syncService');
+    expect(enabledMod.CLOUD_MEDIA_SYNC_ENABLED).toBe(true);
+
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    const resetMod = await import('./syncService');
+    expect(resetMod.CLOUD_MEDIA_SYNC_ENABLED).toBe(false);
   });
 });
 

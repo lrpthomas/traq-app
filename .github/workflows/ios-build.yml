@@ -72,7 +72,7 @@ jobs:
   release-ios:
     runs-on: macos-latest
     needs: build-ios
-    if: github.ref == 'refs/heads/master' && vars.IOS_SIGNING_ENABLED == 'true'
+    if: (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/v1.0.0-store-prep') && vars.IOS_SIGNING_ENABLED == 'true'
 
     steps:
       - name: Checkout repository
@@ -92,6 +92,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED: ${{ vars.NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED || 'false' }}
 
       - name: Sync Capacitor iOS
         run: npx cap sync ios
@@ -142,6 +143,8 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             -archivePath build/App.xcarchive \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION=1.0.0 \
             DEVELOPMENT_TEAM="${{ secrets.IOS_TEAM_ID }}" \
             CODE_SIGN_STYLE=Manual \
             PROVISIONING_PROFILE_SPECIFIER="${{ secrets.IOS_PROVISIONING_PROFILE_NAME }}" \

@@ -9,7 +9,7 @@
   "types": "2026-10-27_index.d.ts",
   "exports": { ".": { "types": "./2026-10-27_index.d.ts", "import": "./2026-10-27_index.js", "default": "./2026-10-27_index.js" }, "./core": "./2026-10-27_core.js" },
   "peerDependencies": { "@capacitor/core": ">=7.0.0 <9" },
-  "capacitor": { "ios": { "src": "ios" } },
+  "capacitor": { "android": { "src": "android" }, "ios": { "src": "ios" } },
   "scripts": { "test": "node --test tests/2026-10-27_core.test.mjs" },
   "license": "UNLICENSED",
   "author": "LRP"

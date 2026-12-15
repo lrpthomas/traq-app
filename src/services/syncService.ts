@@ -56,12 +56,14 @@ const SYNC_QUEUE_KEY = 'traq-sync-queue'
 const LAST_SYNC_KEY = 'traq-last-sync'
 
 /**
- * Release boundary (offline-first v1): cloud photo/file sync is deferred.
- * Media stays in IndexedDB and moves via Backup & Restore. While false,
- * queueMediaSync enqueues nothing and processQueue skips (but keeps) any
- * media entries persisted by earlier builds. Compile-time only; no UI switch.
+ * Release boundary (offline-first v1): cloud photo/file sync is gated by
+ * NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED (defaults to false until Midway Gate
+ * migration approval). When false, media stays in IndexedDB and moves via
+ * Backup & Restore, queueMediaSync enqueues nothing, and processQueue skips
+ * (but keeps) any media entries persisted by earlier builds.
  */
-export const CLOUD_MEDIA_SYNC_ENABLED = false
+export const CLOUD_MEDIA_SYNC_ENABLED =
+  process.env.NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED === 'true'
 export const CLOUD_RECOVERY_UNAVAILABLE =
   'Cloud recovery is not available in this version. Use Backup & Restore to transfer saved assessments and attachments.'
 
@@ -524,16 +526,18 @@ async function syncMedia(
     const mediaData = existing as { storage_path: string } | null
     if (mediaData) {
       // Delete from storage
-      await supabase.storage
+      const { error: removeError } = await supabase.storage
         .from('assessments')
         .remove([mediaData.storage_path])
+      if (removeError) throw removeError
     }
 
     // Delete record
-    await supabase
+    const { error: deleteError } = await supabase
       .from('media_attachments')
       .delete()
       .eq('id', item.entityId)
+    if (deleteError) throw deleteError
 
     return
   }
