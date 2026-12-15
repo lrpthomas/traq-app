@@ -29,6 +29,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED: ${{ vars.NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED || 'false' }}
 
       - name: Sync Capacitor iOS
         run: npx cap sync ios
@@ -92,7 +93,6 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED: ${{ vars.NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED || 'false' }}
           NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED: ${{ vars.NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED || 'false' }}
 
       - name: Sync Capacitor iOS
