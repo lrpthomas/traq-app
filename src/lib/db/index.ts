@@ -1,14 +1,22 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Assessment, MediaAttachment, FieldMemory, AppSettings } from '@/types/traq';
+import type { CanopyConfig, CanopyLink, CanopyChange, CanopyHistory, CanopyMeta } from '@/services/2026-10-27_canopy-contract';
 
 // Database instance
-const db = new Dexie('TRAQDatabase') as Dexie & {
+export type TraqDatabase = Dexie & {
   assessments: EntityTable<Assessment, 'id'>;
   media: EntityTable<MediaAttachment, 'id'>;
   memory: EntityTable<FieldMemory, 'id'>;
   settings: EntityTable<AppSettings, 'id'>;
+  canopyConfig: EntityTable<CanopyConfig, 'id'>;
+  canopyLinks: EntityTable<CanopyLink, 'key'>;
+  canopyChanges: EntityTable<CanopyChange, 'key'>;
+  canopyHistory: EntityTable<CanopyHistory, 'key'>;
+  canopyMeta: EntityTable<CanopyMeta, 'id'>;
 };
 
+export function createTraqDatabase(name: string): TraqDatabase {
+const db = new Dexie(name) as TraqDatabase;
 // Schema definition
 db.version(1).stores({
   assessments: 'id, status, createdAt, updatedAt, [header.client], [header.addressTreeLocation]',
@@ -16,6 +24,16 @@ db.version(1).stores({
   memory: 'id, fieldPath, enabled, lastUsed',
   settings: 'id',
 });
+db.version(2).stores({
+  canopyConfig: 'id',
+  canopyLinks: 'key, scope, localId',
+  canopyChanges: 'key, scope',
+  canopyHistory: 'key, scope, tupleKey',
+  canopyMeta: 'id',
+});
+return db;
+}
+const db = createTraqDatabase('TRAQDatabase');
 
 export { db };
 
@@ -36,10 +54,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 // Initialize settings if not exist
 export async function initializeSettings(): Promise<AppSettings> {
+  return db.transaction('rw', db.settings, async () => {
   const existing = await db.settings.get('default');
   if (!existing) {
     await db.settings.add(DEFAULT_SETTINGS);
     return DEFAULT_SETTINGS;
   }
   return existing;
+  });
 }

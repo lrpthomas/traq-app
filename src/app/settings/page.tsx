@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Save, RotateCcw, Sun, Moon, Monitor, Building2, User, Ruler, Clock, Brain, Palette } from 'lucide-react';
+import Link from 'next/link';
+import { Save, RotateCcw, Sun, Moon, Monitor, Building2, User, Ruler, Clock, Brain, Palette, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -17,15 +18,21 @@ import {
 } from '@/components/ui/select';
 import { db, DEFAULT_SETTINGS, initializeSettings } from '@/lib/db';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 import type { AppSettings } from '@/types/traq';
+import { BackupControls } from '@/components/2026-10-17_backup-controls';
+import { CanopyControls } from '@/components/sync/2026-10-27_CanopyControls';
+import { DeleteAccountModal } from '@/components/settings/DeleteAccountModal';
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [accountMessage, setAccountMessage] = useState<string | null>(null);
   const { theme, setTheme } = useTheme();
+  const { isAuthenticated, user } = useAuth();
 
   useEffect(() => {
     async function loadSettings() {
@@ -127,6 +134,7 @@ export default function SettingsPage() {
       )}
 
       <div className="space-y-6">
+        <CanopyControls />
         {/* Theme Selection */}
         <Card>
           <CardHeader>
@@ -405,6 +413,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* Auto Save */}
+        <BackupControls />
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -415,20 +424,59 @@ export default function SettingsPage() {
               Automatically save assessments while editing
             </CardDescription>
           </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              Edits save on this device after a one-second pause. Use Save before closing the app.
+              Assessment uploads run separately when you are signed in and online. Cloud recovery
+              and photo uploads are not available in this version. Use Backup &amp; Restore above
+              to transfer or recover saved assessments and attachments.
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Cloud Account & Deletion */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-destructive" />
+              Cloud Account
+            </CardTitle>
+            <CardDescription>
+              Manage your TRAQ cloud account or permanently delete your cloud data
+            </CardDescription>
+          </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="autoSaveInterval">Auto Save Interval (seconds)</Label>
-              <Input
-                id="autoSaveInterval"
-                type="number"
-                min={10}
-                max={300}
-                value={settings.autoSaveInterval / 1000}
-                onChange={(e) =>
-                  updateSetting('autoSaveInterval', parseInt(e.target.value) * 1000 || 30000)
-                }
-              />
-            </div>
+            {accountMessage && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {accountMessage}
+              </p>
+            )}
+            {isAuthenticated ? (
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="text-sm">
+                  <p className="font-medium">Signed in as {user?.email || 'TRAQ user'}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Deleting your account removes your cloud profile, synced assessments, and cloud attachments.
+                  </p>
+                </div>
+                <DeleteAccountModal
+                  onDeleted={() =>
+                    setAccountMessage(
+                      'Your TRAQ cloud account has been permanently deleted and you have been signed out.',
+                    )
+                  }
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                  Not signed in to a TRAQ cloud account. Local assessments on this device are unaffected.
+                </p>
+                <Button variant="outline" asChild>
+                  <Link href="/login">Sign In</Link>
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

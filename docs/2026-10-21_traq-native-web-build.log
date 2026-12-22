@@ -1,0 +1,65 @@
+
+> traq-app@0.1.0 prebuild:native
+> npm run generate:types && npm run sync:species
+
+
+> traq-app@0.1.0 generate:types
+> node scripts/generate-species-types.js
+
+Generating TypeScript types from tree-species.csv...
+Generated C:\Users\CodyThomas\projects\traq-app\src\types\species.ts
+  - 266 species
+  - 51 families
+
+> traq-app@0.1.0 sync:species
+> node scripts/2026-10-20_sync-species.mjs
+
+Synced tree species data.
+
+> traq-app@0.1.0 build:native
+> cross-env BUILD_TARGET=native next build && node scripts/2026-10-20_alias-next-segments.mjs out
+
+▲ Next.js 16.4.2 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 60ms
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+✓ Compiled successfully in 8.5s
+  Running TypeScript ...
+  Finished TypeScript in 6.8s ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/12) ...
+  Generating static pages using 7 workers (3/12) 
+  Generating static pages using 7 workers (6/12) 
+  Generating static pages using 7 workers (9/12) 
+✓ Generating static pages using 7 workers (12/12) in 1403ms
+  Finalizing page optimization ...
+⚠ Statically exporting a Next.js application via `next export` disables API routes and middleware.
+This command is meant for static-only hosts, and is not necessary to make your application static.
+Pages in your application without server-side data dependencies will be automatically statically exported by `next build`, including pages powered by `getStaticProps`.
+Learn more: https://nextjs.org/docs/messages/api-routes-static-export
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /assessment/edit
+├ ○ /assessment/new
+├ ○ /auth/callback
+├ ○ /login
+├ ○ /reset-password
+├ ○ /settings
+├ ○ /signup
+└ ○ /team/settings
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)  prerendered as static content
+
+{"receipt":"2026-10-20_alias-next-segments","root":"C:\\Users\\CodyThomas\\projects\\traq-app\\out","nextDirs":9,"nestedFiles":9,"created":9,"alreadyPresent":0}

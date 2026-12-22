@@ -42,6 +42,7 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
     isSyncing,
     error,
     triggerSync,
+    recoveryNotice,
   } = useSync()
 
   // Use state for current time to avoid impure Date.now() during render
@@ -54,7 +55,7 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
   }, [])
 
   const lastSyncText = useMemo(() => {
-    if (!lastSyncedAt) return 'Never synced'
+    if (!lastSyncedAt) return 'No completed upload recorded'
     const diff = currentTime - lastSyncedAt.getTime()
     const minutes = Math.floor(diff / 60000)
     if (minutes < 1) return 'Just now'
@@ -79,16 +80,19 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
     if (pendingCount > 0) {
       return <RefreshCw className="h-4 w-4 text-amber-500" />
     }
-    return <Check className="h-4 w-4 text-green-500" />
+    return lastSyncedAt
+      ? <Check className="h-4 w-4 text-green-500" />
+      : <Cloud className="h-4 w-4 text-gray-400" />
   }
 
   const getStatusText = () => {
     if (!isOnline) return 'Offline'
-    if (isSyncing) return 'Syncing...'
-    if (status === 'error') return 'Sync error'
-    if (pendingCount > 0) return `${pendingCount} pending`
-    return 'Synced'
+    if (isSyncing) return 'Uploading assessments...'
+    if (status === 'error') return 'Assessment upload failed'
+    if (pendingCount > 0) return 'Waiting to upload'
+    return 'Assessment uploads idle'
   }
+  const pendingText = `${pendingCount} uploads pending`
 
   if (variant === 'compact') {
     return (
@@ -100,6 +104,7 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
               size="sm"
               onClick={() => isOnline && !isSyncing && triggerSync()}
               disabled={!isOnline || isSyncing}
+              aria-label={`${getStatusText()}; ${pendingText}`}
               className={cn('gap-1.5 px-2', className)}
             >
               {getStatusIcon()}
@@ -114,6 +119,8 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
             <div className="text-sm">
               <p className="font-medium">{getStatusText()}</p>
               <p className="text-gray-500">{lastSyncText}</p>
+              <p>{pendingText}</p>
+              <p>{recoveryNotice} Photo uploads are also unavailable.</p>
               {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
             </div>
           </TooltipContent>
@@ -130,6 +137,8 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
         <div>
           <p className="text-sm font-medium">{getStatusText()}</p>
           <p className="text-xs text-gray-500">{lastSyncText}</p>
+          <p className="text-xs text-gray-500">{pendingText}</p>
+          <p className="text-xs text-gray-500">{recoveryNotice} Photo uploads are also unavailable.</p>
         </div>
       </div>
 
@@ -141,7 +150,7 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
           className="ml-auto"
         >
           <RefreshCw className="h-4 w-4 mr-1" />
-          Sync Now
+          Upload Now
         </Button>
       )}
 
@@ -182,10 +191,12 @@ export function SyncFloatingIndicator() {
           <Cloud className="h-4 w-4" />
         )}
         <span className="text-sm font-medium">
-          {!isOnline && 'Offline'}
-          {isSyncing && 'Syncing...'}
-          {status === 'error' && 'Sync error'}
-          {pendingCount > 0 && status !== 'error' && !isSyncing && `${pendingCount} pending`}
+          {[
+            !isOnline ? 'Offline' : null,
+            isSyncing ? 'Uploading...' : null,
+            status === 'error' ? 'Upload failed' : null,
+            pendingCount > 0 ? `${pendingCount} uploads pending` : null,
+          ].filter(Boolean).join(' · ')}
         </span>
       </div>
     </div>

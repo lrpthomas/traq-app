@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { v4 as uuidv4 } from 'uuid';
+import { format } from 'date-fns';
 import { db } from '@/lib/db';
 import { useSync } from '@/contexts/SyncContext';
 import type {
@@ -13,6 +14,17 @@ import type {
   BranchFailureAssessment,
 } from '@/types/traq';
 import { getOverallRiskRating } from '@/lib/riskMatrix';
+import { canopyLocalWrite, preserveEditorRecovery } from '@/services/2026-10-27_canopy-local-write';
+import { canonical } from '@/services/2026-10-27_canopy-contract';
+import type { FieldReading } from '@lrp/field-tools';
+import { appendFieldReading, applyDbhReading, type DbhUnit } from '@/lib/2026-10-27_field-readings';
+
+function savedContent(assessment: Assessment | undefined): string | null {
+  if (!assessment) return null;
+  const value = JSON.parse(JSON.stringify(assessment));
+  delete value.mirror; // Delivery receipts do not invalidate the editor's source snapshot.
+  return canonical(value);
+}
 
 /**
  * Creates a new empty assessment with default values matching ISA 2017 form
@@ -31,7 +43,7 @@ export function createEmptyAssessment(): Assessment {
     // Header
     header: {
       client: '',
-      date: now.toISOString().split('T')[0],
+      date: format(now, 'yyyy-MM-dd'),
       time: now.toTimeString().slice(0, 5),
       addressTreeLocation: '',
       treeNo: '',
@@ -368,6 +380,8 @@ export function useAssessment(assessmentId?: string) {
   // save, 'update' after (the queue's merge logic makes an over-eager
   // 'update' safe).
   const isNewRef = useRef(!assessmentId);
+  const savedBaselineRef = useRef<string | null>(null);
+  const recoveryFingerprintRef = useRef<string | null>(null);
 
   // Load assessment from database
   useEffect(() => {
@@ -377,6 +391,7 @@ export function useAssessment(assessmentId?: string) {
         if (assessmentId) {
           const existing = await db.assessments.get(assessmentId);
           if (existing) {
+            savedBaselineRef.current = savedContent(existing);
             // Validate and migrate old data to ensure all fields exist
             setAssessment(validateAssessment(existing));
           } else {
@@ -435,24 +450,36 @@ export function useAssessment(assessmentId?: string) {
   // cloud sync (TRAQ-BRIDGE-001). Ordering is deliberate: the enqueue
   // only runs after the IndexedDB put resolves, and neither failure
   // mode is silent.
-  const save = useCallback(async () => {
-    if (!assessment) return;
+  const persist = useCallback(async (snapshot: Assessment): Promise<boolean> => {
 
     setIsSaving(true);
     setError(null);
 
     try {
-      assessment.updatedAt = new Date();
-      await db.assessments.put(assessment);
+      let conflict = false;
+      await canopyLocalWrite(snapshot.id, async () => {
+        const current = await db.assessments.get(snapshot.id);
+        if (savedContent(current) !== savedBaselineRef.current && savedContent(current) !== savedContent(snapshot)) {
+          if (recoveryFingerprintRef.current !== savedContent(snapshot)) await preserveEditorRecovery(snapshot);
+          conflict = true;
+          return snapshot.id;
+        }
+        return db.assessments.put(snapshot);
+      });
+      if (conflict) {
+        recoveryFingerprintRef.current = savedContent(snapshot);
+        throw new Error('This assessment changed on this device while you were editing. Your edits remain open and a recovery copy is saved in Settings. The newer saved assessment was not overwritten.');
+      }
+      savedBaselineRef.current = savedContent(snapshot);
     } catch (err) {
       // Not durable — do NOT enqueue a sync for data that isn't saved.
       setError(err instanceof Error ? err.message : 'Failed to save assessment');
       setIsSaving(false);
-      return;
+      return false;
     }
 
     try {
-      queueAssessment(assessment, isNewRef.current ? 'create' : 'update');
+      queueAssessment(snapshot, isNewRef.current ? 'create' : 'update');
       isNewRef.current = false;
     } catch {
       // The assessment IS saved on-device; surface the queueing failure
@@ -463,17 +490,35 @@ export function useAssessment(assessmentId?: string) {
     } finally {
       setIsSaving(false);
     }
-  }, [assessment, queueAssessment]);
+    return true;
+  }, [queueAssessment]);
+
+  const save = useCallback(async (): Promise<boolean> => {
+    if (!assessment) return false;
+    return persist(assessment);
+  }, [assessment, persist]);
+
+  const addFieldReading = useCallback((reading: FieldReading, expectedId: string) => {
+    if (!assessment || assessment.id !== expectedId) throw new Error('The assessment changed. This reading was not assigned to another tree.');
+    // Validate before scheduling; the functional update retains any form edits made during capture.
+    appendFieldReading(assessment, reading);
+    setAssessment(current => current?.id === expectedId ? appendFieldReading(current, reading) : current);
+  }, [assessment]);
+
+  const useDbhReading = useCallback((readingId: string, unit: DbhUnit) => {
+    if (!assessment) throw new Error('Open an assessment first.');
+    applyDbhReading(assessment, readingId, unit);
+    setAssessment(current => current?.id === assessment.id ? applyDbhReading(current, readingId, unit) : current);
+  }, [assessment]);
 
   // Mark as complete
   const complete = useCallback(async () => {
-    if (!assessment) return;
-
-    setAssessment((prev) => {
-      if (!prev) return prev;
-      return { ...prev, status: 'complete', updatedAt: new Date() };
-    });
-  }, [assessment]);
+    if (!assessment) return false;
+    const completed: Assessment = { ...assessment, status: 'complete', updatedAt: new Date() };
+    const saved = await persist(completed);
+    if (saved) setAssessment(completed);
+    return saved;
+  }, [assessment, persist]);
 
   // Add target (max 4)
   const addTarget = useCallback(() => {
@@ -602,6 +647,8 @@ export function useAssessment(assessmentId?: string) {
     updateField,
     save,
     complete,
+    addFieldReading,
+    useDbhReading,
     addTarget,
     removeTarget,
     addRiskRow,
@@ -621,9 +668,10 @@ export function useAssessments() {
   );
 
   const deleteAssessment = useCallback(async (id: string) => {
-    await db.assessments.delete(id);
-    // Also delete associated media
-    await db.media.where('assessmentId').equals(id).delete();
+    await canopyLocalWrite(id, async () => {
+      await db.assessments.delete(id);
+      await db.media.where('assessmentId').equals(id).delete();
+    });
   }, []);
 
   return {

@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-10-21T19:05:10.0901491-07:00",
+  "repository": "lrpthomas/traq-app",
+  "ref": "master",
+  "path": ".github/workflows/ios-build.yml",
+  "blob_sha": "d2e320c3df7cf19b31a70db2c309730f44e1d106",
+  "url": "https://github.com/lrpthomas/traq-app/blob/master/.github/workflows/ios-build.yml",
+  "macos_runner_present": true,
+  "simulator_build_present": true,
+  "workflow_triggered": false
+}

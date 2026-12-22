@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
-      launchAutoHide: false, // We'll hide manually after init
+      launchAutoHide: true,
       backgroundColor: '#16a34a',
       showSpinner: true,
       spinnerColor: '#ffffff',
@@ -35,7 +35,7 @@ const config: CapacitorConfig = {
     contentInset: 'automatic',
   },
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
   },
 };
 

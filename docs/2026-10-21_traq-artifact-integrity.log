@@ -1,0 +1,46 @@
+{
+  "verified_at": "2026-10-21T19:03:13.414430-07:00",
+  "scope": "C:\\Users\\CodyThomas\\projects\\traq-app",
+  "package": "com.traq.app",
+  "apk": {
+    "path": "C:\\Users\\CodyThomas\\projects\\traq-app\\android\\app\\build\\outputs\\apk\\debug\\2026-10-21_traq-android-debug.apk",
+    "sha256": "232135193af89204139e41ea0cc5e3d645ea81e0eac0fb409a5ca83ca6e9d090",
+    "bytes": 11235283,
+    "build_type": "debug",
+    "native_runtime_tested_this_run": false
+  },
+  "integrity": {
+    "export_files_compared_byte_for_byte_to_apk_and_ios": 133,
+    "packaged_files_extracted_for_browser_test": 135,
+    "next_aliases_packaged": 30,
+    "server_url_present": false,
+    "native_plugins": [
+      "@capacitor/app",
+      "@capacitor/browser",
+      "@capacitor/camera",
+      "@capacitor/filesystem",
+      "@capacitor/geolocation",
+      "@capacitor/preferences",
+      "@capacitor/share",
+      "@capacitor/splash-screen",
+      "@capacitor/status-bar"
+    ]
+  },
+  "ios_source_review": {
+    "plist_parsing": "pass",
+    "permission_strings": "pass",
+    "privacy_manifest_resource_reference": "pass",
+    "pod_plugin_declarations": "pass",
+    "bundled_assets_match": true,
+    "committed_mac_ci_present": true,
+    "mac_ci_triggered": false,
+    "xcode_compiled": false,
+    "iphone_tested": false
+  },
+  "browser_test_assets": "C:\\Users\\CodyThomas\\projects\\traq-app\\test-results\\2026-10-21_apk-assets",
+  "limitations": [
+    "APK not installed or launched in this run; emulator-5554 reserved for parent",
+    "Browser tests cannot verify native camera, GPS, file picker or share UI",
+    "No Xcode, CocoaPods installation, iOS compilation, signing or IPA on Windows"
+  ]
+}

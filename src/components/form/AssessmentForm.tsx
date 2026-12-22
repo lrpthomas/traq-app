@@ -12,10 +12,12 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAssessment } from '@/hooks/useAssessment';
 import { cn } from '@/lib/utils';
 import { downloadFilledPDF, downloadReportPDF } from '@/lib/pdfGenerator';
+import { FieldToolbox } from './2026-10-27_field-toolbox';
 
 // Form sections
 import { HeaderSection } from './sections/HeaderSection';
@@ -50,7 +52,9 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
   const router = useRouter();
   const [currentSection, setCurrentSection] = useState(0);
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const completedRef = useRef(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isToolRunning, setIsToolRunning] = useState(false);
 
   const {
     assessment,
@@ -60,6 +64,8 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
     updateField,
     save,
     complete,
+    addFieldReading,
+    useDbhReading,
     addTarget,
     removeTarget,
     addRiskRow,
@@ -69,7 +75,28 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
     addBranchFailureAssessment,
   } = useAssessment(assessmentId);
 
-  // Auto-save on changes (30 seconds of inactivity)
+  // Save shortly after edits; also save when the tab is hidden or the form unmounts.
+  const latestSaveRef = useRef(save);
+  useEffect(() => {
+    latestSaveRef.current = save;
+  }, [save]);
+
+  useEffect(() => {
+    const flush = () => {
+      if (!completedRef.current) void latestSaveRef.current();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
+
   useEffect(() => {
     if (!assessment) return;
 
@@ -78,25 +105,27 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
     }
 
     autoSaveTimerRef.current = setTimeout(() => {
-      save();
-    }, 30000);
+      void latestSaveRef.current();
+    }, 1000);
 
     return () => {
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
       }
     };
-  }, [assessment, save]);
+  }, [assessment]);
 
   const handleSave = useCallback(async () => {
     await save();
   }, [save]);
 
   const handleComplete = useCallback(async () => {
-    await complete();
-    await save();
-    router.push('/');
-  }, [complete, save, router]);
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    if (await complete()) {
+      completedRef.current = true;
+      router.push('/');
+    }
+  }, [complete, router]);
 
   const goToSection = useCallback((index: number) => {
     setCurrentSection(index);
@@ -119,7 +148,7 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
     if (!assessment) return;
     setIsExporting(true);
     try {
-      await save();
+      if (!await save()) return;
       await downloadFilledPDF(assessment);
     } catch (error) {
       console.error('Failed to export PDF:', error);
@@ -133,7 +162,7 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
     if (!assessment) return;
     setIsExporting(true);
     try {
-      await save();
+      if (!await save()) return;
       await downloadReportPDF(assessment);
     } catch (error) {
       console.error('Failed to export report:', error);
@@ -153,7 +182,7 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
     );
   }
 
-  if (error) {
+  if (error && !assessment) {
     return (
       <div className="container py-8">
         <Card>
@@ -180,7 +209,16 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
 
   return (
     <div className="container py-4 pb-24">
+      {error && (
+        <div role="alert" className="mb-4 rounded-md border border-red-400 bg-red-50 p-4 text-red-900">
+          <p>{error}</p>
+          <Button variant="outline" className="mt-2" onClick={handleSave} disabled={isSaving}>
+            Retry Save
+          </Button>
+        </div>
+      )}
       {/* Section Navigation (Stepper) */}
+      <FieldToolbox assessment={assessment} onReading={addFieldReading} onUseDbh={useDbhReading} onBusyChange={setIsToolRunning} />
       <div className="mb-6 overflow-x-auto pb-2">
         <div className="flex gap-1 min-w-max">
           {SECTIONS.map((section, index) => (
@@ -209,7 +247,7 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
           <span>
             Section {currentSection + 1} of {SECTIONS.length}
           </span>
-          <span>{Math.round(((currentSection + 1) / SECTIONS.length) * 100)}% Complete</span>
+          <span>Form navigation</span>
         </div>
         <div className="h-2 bg-muted rounded-full overflow-hidden">
           <div
@@ -271,40 +309,40 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
             </Button>
 
             {/* Export Dropdown */}
-            <div className="relative group">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 disabled={isExporting}
                 className="text-blue-600 border-blue-600 hover:bg-blue-50"
                 aria-label="Export assessment options"
-                aria-haspopup="true"
               >
                 <FileDown className="h-4 w-4 mr-1" />
                 {isExporting ? 'Exporting...' : 'Export'}
               </Button>
-              <div className="absolute bottom-full mb-1 right-0 hidden group-hover:block bg-popover border rounded-md shadow-lg min-w-[160px] z-50">
-                <button
-                  onClick={handleExportPDF}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="end">
+                <DropdownMenuItem
+                  onSelect={() => void handleExportPDF()}
                   disabled={isExporting}
-                  className="w-full px-4 py-2 text-left text-sm hover:bg-muted flex items-center gap-2"
                 >
                   <FileDown className="h-4 w-4" />
                   Fill TRAQ Form
-                </button>
-                <button
-                  onClick={handleExportReport}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => void handleExportReport()}
                   disabled={isExporting}
-                  className="w-full px-4 py-2 text-left text-sm hover:bg-muted flex items-center gap-2"
                 >
                   <FileText className="h-4 w-4" />
                   Generate Report
-                </button>
-              </div>
-            </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             {currentSection === SECTIONS.length - 1 && (
               <Button
                 onClick={handleComplete}
+                disabled={isSaving || isToolRunning}
                 className="bg-primary hover:bg-primary/90"
               >
                 <Check className="h-4 w-4 mr-1" />

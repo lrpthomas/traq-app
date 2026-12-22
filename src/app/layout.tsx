@@ -7,6 +7,7 @@ import { TeamProvider } from '@/contexts/TeamContext';
 import { SyncProvider } from '@/contexts/SyncContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { SyncFloatingIndicator } from '@/components/sync/SyncStatus';
+import { CanopyProvider } from '@/contexts/2026-10-27_CanopyContext';
 
 const inter = Inter({
   variable: '--font-inter',
@@ -43,9 +44,11 @@ export default function RootLayout({
           <AuthProvider>
             <TeamProvider>
               <SyncProvider>
+                <CanopyProvider>
                 <Header />
                 <main className="min-h-[calc(100vh-3.5rem)]">{children}</main>
                 <SyncFloatingIndicator />
+                </CanopyProvider>
               </SyncProvider>
             </TeamProvider>
           </AuthProvider>

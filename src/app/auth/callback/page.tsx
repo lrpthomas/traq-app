@@ -8,84 +8,65 @@
  */
 
 import { useEffect, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { getSupabaseClient } from '@/lib/supabase/client'
+import { useRouter } from 'next/navigation'
+import { getInitialWebCallbackQuery, getSupabaseClient } from '@/lib/supabase/client'
+import {
+  browserSessionStorage,
+  DEFAULT_AUTH_ERROR,
+  loginErrorPath,
+  markPasswordRecovery,
+  parseAuthCallbackQuery,
+  webCallbackOutcome,
+  type WebCallbackOutcome,
+} from '@/lib/auth/2026-10-20_auth-callback'
 import { Loader2 } from 'lucide-react'
 import { Suspense } from 'react'
 
+// Resolved once per page load: survives StrictMode remounts and the search-param change
+// caused by supabase-js stripping ?code= (Next syncs history.replaceState into the router).
+let callbackOutcome: Promise<WebCallbackOutcome> | null = null
+
+async function resolveWebCallback(): Promise<WebCallbackOutcome> {
+  try {
+    const supabase = getSupabaseClient() // captures the query before auto-init if not created yet
+    const parsed = parseAuthCallbackQuery(getInitialWebCallbackQuery() ?? '')
+    // Web: supabase-js (PKCE + detectSessionInUrl, forced by @supabase/ssr) exchanges ?code=
+    // during initialize(). Exchanging again here would fail: the verifier is single-use.
+    const { error: initError } = await supabase.auth.initialize()
+    const codeRemoved = !new URLSearchParams(window.location.search).has('code')
+    const { data: { session } } = await supabase.auth.getSession()
+    return webCallbackOutcome(
+      parsed,
+      { initFailed: Boolean(initError), codeRemoved, userId: session?.user.id ?? null },
+      userId => markPasswordRecovery(browserSessionStorage(), userId),
+    )
+  } catch {
+    return { destination: loginErrorPath(DEFAULT_AUTH_ERROR), message: 'An unexpected error occurred.' }
+  }
+}
+
 function AuthCallbackHandler() {
   const router = useRouter()
-  const searchParams = useSearchParams()
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    const handleCallback = async () => {
-      const supabase = getSupabaseClient()
-
-      // Check for error in URL params (from OAuth provider)
-      const errorParam = searchParams.get('error')
-      const errorDescription = searchParams.get('error_description')
-
-      if (errorParam) {
-        setError(errorDescription || errorParam)
-        setTimeout(() => {
-          router.push(`/login?error=${encodeURIComponent(errorParam)}`)
-        }, 2000)
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    callbackOutcome ??= resolveWebCallback()
+    void callbackOutcome.then(({ destination, message }) => {
+      if (cancelled) return
+      if (!message) {
+        router.replace(destination)
         return
       }
-
-      // Check for auth code
-      const code = searchParams.get('code')
-      const next = searchParams.get('next') ?? '/'
-
-      if (code) {
-        try {
-          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
-
-          if (exchangeError) {
-            console.error('Error exchanging code:', exchangeError)
-            setError(exchangeError.message)
-            setTimeout(() => {
-              router.push('/login?error=auth_callback_error')
-            }, 2000)
-            return
-          }
-
-          // Success - redirect to intended destination
-          router.push(next)
-        } catch (err) {
-          console.error('Auth callback error:', err)
-          setError('An unexpected error occurred')
-          setTimeout(() => {
-            router.push('/login?error=auth_callback_error')
-          }, 2000)
-        }
-      } else {
-        // No code - check if session already exists (hash fragment auth)
-        const { data: { session } } = await supabase.auth.getSession()
-
-        if (session) {
-          router.push(next)
-        } else {
-          // Try to get session from URL hash (for implicit grant flow)
-          const hashParams = new URLSearchParams(window.location.hash.substring(1))
-          const accessToken = hashParams.get('access_token')
-
-          if (accessToken) {
-            // Session should be automatically set by Supabase
-            router.push(next)
-          } else {
-            setError('No authentication code received')
-            setTimeout(() => {
-              router.push('/login')
-            }, 2000)
-          }
-        }
-      }
+      setError(message)
+      timer = setTimeout(() => router.replace(destination), 2000)
+    })
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
     }
-
-    handleCallback()
-  }, [router, searchParams])
+  }, [router])
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900">

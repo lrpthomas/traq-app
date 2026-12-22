@@ -11,7 +11,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockUpdate = vi.fn(async () => 1);
+const mockUpdate = vi.fn<(...args: unknown[]) => Promise<number>>(async () => 1);
 vi.mock('@/lib/db', () => ({
   db: { assessments: { update: (...args: unknown[]) => mockUpdate(...args) } },
 }));

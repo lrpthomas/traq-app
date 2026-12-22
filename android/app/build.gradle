@@ -1,5 +1,20 @@
 apply plugin: 'com.android.application'
 
+// Release signing + version inputs. Env vars win (CI), then -P gradle
+// properties (local). All-null is valid: release builds just stay unsigned.
+def traqKeystoreFile = System.getenv("KEYSTORE_FILE") ?: project.findProperty("KEYSTORE_FILE")
+def traqKeystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: project.findProperty("KEYSTORE_PASSWORD")
+def traqKeyAlias = System.getenv("KEY_ALIAS") ?: project.findProperty("KEY_ALIAS")
+def traqKeyPassword = System.getenv("KEY_PASSWORD") ?: project.findProperty("KEY_PASSWORD")
+def traqSigningInputs = [traqKeystoreFile, traqKeystorePassword, traqKeyAlias, traqKeyPassword]
+def traqProvidedCount = traqSigningInputs.count { it != null && it.toString().trim() != '' }
+if (traqProvidedCount > 0 && traqProvidedCount < 4) {
+    throw new GradleException("Incomplete Android release signing configuration: provide all 4 of KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD or leave all 4 unset.")
+}
+def traqSigned = traqProvidedCount == 4
+def traqVersionCodeValue = Integer.parseInt((project.findProperty("traqVersionCode") ?: "1").toString())
+def traqVersionNameValue = (project.findProperty("traqVersionName") ?: "1.0.0").toString()
+
 android {
     namespace "com.traq.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +22,8 @@ android {
         applicationId "com.traq.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode traqVersionCodeValue
+        versionName traqVersionNameValue
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +31,23 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (traqSigned) {
+                storeFile file(traqKeystoreFile.toString())
+                storePassword traqKeystorePassword.toString()
+                keyAlias traqKeyAlias.toString()
+                keyPassword traqKeyPassword.toString()
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (traqSigned) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

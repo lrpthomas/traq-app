@@ -1,0 +1,114 @@
+{
+  "verified_at": "2026-10-21T19:03:13.414430-07:00",
+  "scope": "C:\\Users\\CodyThomas\\projects\\traq-app",
+  "package": "com.traq.app",
+  "apk": {
+    "path": "C:\\Users\\CodyThomas\\projects\\traq-app\\android\\app\\build\\outputs\\apk\\debug\\2026-10-21_traq-android-debug.apk",
+    "sha256": "232135193af89204139e41ea0cc5e3d645ea81e0eac0fb409a5ca83ca6e9d090",
+    "bytes": 11235283,
+    "build_type": "debug",
+    "native_runtime_tested_this_run": false,
+    "signature_verification": "pass",
+    "v1_signature_valid": true,
+    "v2_signature_valid": true,
+    "debuggable": true,
+    "min_sdk": 23,
+    "target_sdk": 36
+  },
+  "integrity": {
+    "export_files_compared_byte_for_byte_to_apk_and_ios": 133,
+    "packaged_files_extracted_for_browser_test": 135,
+    "server_url_present": false,
+    "native_plugins": [
+      "@capacitor/app",
+      "@capacitor/browser",
+      "@capacitor/camera",
+      "@capacitor/filesystem",
+      "@capacitor/geolocation",
+      "@capacitor/preferences",
+      "@capacitor/share",
+      "@capacitor/splash-screen",
+      "@capacitor/status-bar"
+    ],
+    "next_segment_text_files_packaged": 30,
+    "windows_segment_aliases_created_during_build": 9
+  },
+  "ios_source_review": {
+    "plist_parsing": "pass",
+    "permission_strings": "pass",
+    "privacy_manifest_resource_reference": "pass",
+    "pod_plugin_declarations": "pass",
+    "bundled_assets_match": true,
+    "committed_mac_ci_present": true,
+    "mac_ci_triggered": false,
+    "xcode_compiled": false,
+    "iphone_tested": false,
+    "github_master_read_verified": true,
+    "github_workflow_blob_sha": "d2e320c3df7cf19b31a70db2c309730f44e1d106",
+    "github_workflow_url": "https://github.com/lrpthomas/traq-app/blob/master/.github/workflows/ios-build.yml"
+  },
+  "browser_test_assets": "C:\\Users\\CodyThomas\\projects\\traq-app\\test-results\\2026-10-21_apk-assets",
+  "limitations": [
+    "APK not installed or launched in this run; emulator-5554 reserved for parent",
+    "Browser tests cannot verify native camera, GPS, file picker or share UI",
+    "No Xcode, CocoaPods installation, iOS compilation, signing or IPA on Windows"
+  ],
+  "verification": {
+    "unit": {
+      "command": "npm run test:run",
+      "passed": 213,
+      "files": 10,
+      "failed": 0,
+      "duration_seconds": 50.2
+    },
+    "static_alias": {
+      "command": "npm run test:static-alias",
+      "passed": 4,
+      "failed": 0
+    },
+    "lint": {
+      "command": "npm run lint",
+      "exit_code": 0
+    },
+    "web_build": {
+      "command": "npm run build",
+      "exit_code": 0
+    },
+    "native_web_build": {
+      "command": "npm run build:native",
+      "exit_code": 0
+    },
+    "android_sync": {
+      "command": "npx --no-install cap sync android",
+      "exit_code": 0
+    },
+    "ios_asset_copy": {
+      "command": "npx --no-install cap copy ios",
+      "exit_code": 0
+    },
+    "android_assembly": {
+      "command": "gradlew.bat assembleDebug --offline --no-daemon --max-workers=2 --console=plain",
+      "exit_code": 0,
+      "duration_seconds": 38,
+      "tasks": 356,
+      "executed": 28,
+      "up_to_date": 328,
+      "java_major": 21
+    },
+    "apk_asset_browser_e2e": {
+      "command": "npx --no-install playwright test -c 2026-10-20_playwright-offline-export.config.ts --reporter=list --output=test-results/2026-10-21_apk-offline-flow",
+      "passed": 1,
+      "failed": 0,
+      "scenario_steps": 10,
+      "duration_seconds": 48.0,
+      "assets_extracted_from_this_apk": true,
+      "external_requests_blocked": true,
+      "synthetic_data_only": true,
+      "native_runtime_test": false
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  }
+}

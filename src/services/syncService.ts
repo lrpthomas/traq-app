@@ -5,7 +5,6 @@
  * Handles offline queue, conflict detection, and real-time updates
  */
 
-import { db } from '@/lib/db'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { mirrorAssessment } from './mirrorService'
 import type { Assessment, MediaAttachment } from '@/types/traq'
@@ -56,6 +55,23 @@ export interface ConflictInfo {
 const SYNC_QUEUE_KEY = 'traq-sync-queue'
 const LAST_SYNC_KEY = 'traq-last-sync'
 
+/**
+ * Release boundary (offline-first v1): cloud photo/file sync is gated by
+ * NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED (defaults to false until Midway Gate
+ * migration approval). When false, media stays in IndexedDB and moves via
+ * Backup & Restore, queueMediaSync enqueues nothing, and processQueue skips
+ * (but keeps) any media entries persisted by earlier builds.
+ */
+export const CLOUD_MEDIA_SYNC_ENABLED =
+  process.env.NEXT_PUBLIC_CLOUD_MEDIA_SYNC_ENABLED === 'true'
+export const CLOUD_RECOVERY_UNAVAILABLE =
+  'Cloud recovery is not available in this version. Use Backup & Restore to transfer saved assessments and attachments.'
+
+/** Queue items processQueue may run and pendingCount reports in this release. */
+function isRunnableQueueItem(item: Pick<SyncQueueItem, 'entityType'>): boolean {
+  return CLOUD_MEDIA_SYNC_ENABLED || item.entityType !== 'media'
+}
+
 export function getSyncQueue(): SyncQueueItem[] {
   if (typeof window === 'undefined') return []
   const data = localStorage.getItem(SYNC_QUEUE_KEY)
@@ -70,13 +86,30 @@ export function getSyncQueue(): SyncQueueItem[] {
   }
 }
 
+/**
+ * Read the stored queue without reviving dates, for read-modify-write paths.
+ * Entries a write does not target retain their persisted values, including
+ * original date strings. JSON whitespace may be normalized on a mixed-queue write.
+ */
+function readStoredQueue(): SyncQueueItem[] {
+  if (typeof window === 'undefined') return []
+  const data = localStorage.getItem(SYNC_QUEUE_KEY)
+  if (!data) return []
+  try {
+    const parsed: unknown = JSON.parse(data)
+    return Array.isArray(parsed) ? (parsed as SyncQueueItem[]) : []
+  } catch {
+    return []
+  }
+}
+
 function saveSyncQueue(queue: SyncQueueItem[]): void {
   if (typeof window === 'undefined') return
   localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue))
 }
 
 function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>): void {
-  const queue = getSyncQueue()
+  const queue = readStoredQueue()
 
   // Check if there's already an operation for this entity
   const existingIndex = queue.findIndex(
@@ -114,12 +147,12 @@ function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>
 }
 
 function removeFromQueue(itemId: string): void {
-  const queue = getSyncQueue().filter(q => q.id !== itemId)
+  const queue = readStoredQueue().filter(q => q.id !== itemId)
   saveSyncQueue(queue)
 }
 
 function updateQueueItem(itemId: string, updates: Partial<SyncQueueItem>): void {
-  const queue = getSyncQueue().map(q =>
+  const queue = readStoredQueue().map(q =>
     q.id === itemId ? { ...q, ...updates } : q
   )
   saveSyncQueue(queue)
@@ -326,18 +359,21 @@ export function queueAssessmentSync(
 }
 
 /**
- * Queue media for sync
+ * Queue media for sync. Returns false (nothing queued) while
+ * CLOUD_MEDIA_SYNC_ENABLED is false; media stays local in v1.
  */
 export function queueMediaSync(
   media: MediaAttachment,
   operation: SyncOperation
-): void {
+): boolean {
+  if (!CLOUD_MEDIA_SYNC_ENABLED) return false
   addToQueue({
     operation,
     entityType: 'media',
     entityId: media.id,
     entityData: operation !== 'delete' ? media : undefined,
   })
+  return true
 }
 
 /**
@@ -348,8 +384,11 @@ export async function processQueue(
   teamId: string | null,
   onProgress?: (processed: number, total: number) => void
 ): Promise<{ success: number; failed: number; errors: string[] }> {
+  // Filter before touching the client: deferred media never reaches Supabase
+  // and stays queued untouched (no removal, retry count, or error change).
+  const queue = getSyncQueue().filter(isRunnableQueueItem)
+  if (queue.length === 0) return { success: 0, failed: 0, errors: [] }
   const supabase = getSupabaseClient()
-  const queue = getSyncQueue()
 
   let success = 0
   let failed = 0
@@ -371,13 +410,18 @@ export async function processQueue(
           await mirrorAssessment(item.entityData as Assessment).catch(() => undefined)
         }
       } else if (item.entityType === 'media') {
+        // Dormant: unreachable until CLOUD_MEDIA_SYNC_ENABLED is true.
         await syncMedia(supabase, item, userId)
       }
 
       removeFromQueue(item.id)
       success++
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
+      const message = error instanceof Error
+        ? error.message
+        : typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+          ? error.message
+          : 'Unknown error'
       errors.push(`${item.entityType} ${item.entityId}: ${message}`)
 
       // Update retry count
@@ -482,16 +526,18 @@ async function syncMedia(
     const mediaData = existing as { storage_path: string } | null
     if (mediaData) {
       // Delete from storage
-      await supabase.storage
+      const { error: removeError } = await supabase.storage
         .from('assessments')
         .remove([mediaData.storage_path])
+      if (removeError) throw removeError
     }
 
     // Delete record
-    await supabase
+    const { error: deleteError } = await supabase
       .from('media_attachments')
       .delete()
       .eq('id', item.entityId)
+    if (deleteError) throw deleteError
 
     return
   }
@@ -549,74 +595,22 @@ export function getSyncState(): SyncState {
   return {
     status: 'idle',
     lastSyncedAt: lastSynced ? new Date(lastSynced) : null,
-    pendingCount: queue.length,
+    pendingCount: queue.filter(isRunnableQueueItem).length,
     error: null,
     isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   }
 }
 
 /**
- * Pull remote assessments and merge with local
+ * Recovery is not implemented in the offline release. The previous placeholder
+ * counted remote rows without persisting them; never report those as recovered.
+ * Keep the account-scoped signature for callers without reading or altering data.
  */
-export async function pullFromCloud(
+export const pullFromCloud: (
   userId: string,
   teamId: string | null
-): Promise<{ added: number; updated: number; errors: string[] }> {
-  const supabase = getSupabaseClient()
-  const errors: string[] = []
-  let added = 0
-  let updated = 0
-
-  try {
-    // Fetch all assessments user has access to
-    let query = supabase
-      .from('assessments')
-      .select('*')
-      .eq('user_id', userId)
-
-    if (teamId) {
-      // Also get team assessments
-      query = supabase
-        .from('assessments')
-        .select('*')
-        .or(`user_id.eq.${userId},team_id.eq.${teamId}`)
-    }
-
-    const { data: cloudAssessments, error } = await query
-
-    if (error) throw error
-
-    // Type the cloud assessments
-    const assessments = cloudAssessments as { id: string; updated_at: string }[] | null
-
-    // For each cloud assessment, check if local exists and compare timestamps
-    for (const cloudAssessment of (assessments || [])) {
-      try {
-        const localAssessment = await db.assessments.get(cloudAssessment.id)
-
-        if (!localAssessment) {
-          // New from cloud - would need to convert and add locally
-          // This is complex as we need to fetch related data too
-          added++
-        } else {
-          // Compare timestamps for conflict detection
-          const cloudUpdated = new Date(cloudAssessment.updated_at)
-          const localUpdated = localAssessment.updatedAt
-
-          if (cloudUpdated > localUpdated) {
-            // Cloud is newer - would update local
-            updated++
-          }
-        }
-      } catch (err) {
-        errors.push(`Assessment ${cloudAssessment.id}: ${err}`)
-      }
-    }
-  } catch (err) {
-    errors.push(`Pull failed: ${err}`)
-  }
-
-  return { added, updated, errors }
+) => Promise<{ added: number; updated: number; errors: string[] }> = async () => {
+  return { added: 0, updated: 0, errors: [CLOUD_RECOVERY_UNAVAILABLE] }
 }
 
 /**
@@ -629,6 +623,7 @@ export async function fullSync(
 ): Promise<{
   pushed: { success: number; failed: number }
   pulled: { added: number; updated: number }
+  recovery: { available: false; notice: string }
   errors: string[]
 }> {
   const allErrors: string[] = []
@@ -639,15 +634,17 @@ export async function fullSync(
   allErrors.push(...pushResult.errors)
 
   // Pull remote changes
-  onProgress?.('Pulling remote changes...')
+  onProgress?.('Checking cloud recovery availability...')
   const pullResult = await pullFromCloud(userId, teamId)
-  allErrors.push(...pullResult.errors)
+  // An unsupported capability is not a failed upload. Keep its notice distinct
+  // from operational errors so a successful upload does not turn the UI red.
 
-  onProgress?.('Sync complete')
+  onProgress?.(allErrors.length ? 'Assessment upload incomplete' : 'Assessment uploads complete; cloud recovery unavailable')
 
   return {
     pushed: { success: pushResult.success, failed: pushResult.failed },
     pulled: { added: pullResult.added, updated: pullResult.updated },
+    recovery: { available: false, notice: CLOUD_RECOVERY_UNAVAILABLE },
     errors: allErrors,
   }
 }

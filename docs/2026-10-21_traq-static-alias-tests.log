@@ -1,0 +1,16 @@
+
+> traq-app@0.1.0 test:static-alias
+> node --test scripts/2026-10-20_alias-next-segments.test.mjs
+
+✔ creates flat dot-joined aliases beside nested __next files and keeps originals (122.8166ms)
+✔ is idempotent (177.6153ms)
+✔ refuses a differing collision before writing anything (36.2896ms)
+✔ refuses symlinks inside the export (19.3049ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2468.2516

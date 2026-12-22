@@ -10,6 +10,7 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
+import { safeInternalPath } from '@/lib/auth/2026-10-20_auth-callback'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -19,7 +20,7 @@ import { TreeDeciduous, Mail, Lock, Loader2 } from 'lucide-react'
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirect = searchParams.get('redirect') || '/'
+  const redirect = safeInternalPath(searchParams.get('redirect'))
 
   const { signIn, signInWithGoogle, signInWithApple } = useAuth()
 

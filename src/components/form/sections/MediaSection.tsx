@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Camera, Upload, Trash2, Image as ImageIcon } from 'lucide-react';
+import { Camera, FilePlus, Trash2, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -68,6 +68,9 @@ export function MediaSection({ assessmentId }: Props) {
           <p className="text-xs text-muted-foreground">
             Add photos, videos, or documents to your assessment
           </p>
+          <p className="text-xs text-muted-foreground">
+            Photos and files stay on this device. Use Backup &amp; Restore to transfer them.
+          </p>
         </div>
         <div className="flex gap-2">
           <Button
@@ -85,8 +88,8 @@ export function MediaSection({ assessmentId }: Props) {
             onClick={handlePickFile}
             disabled={isUploading}
           >
-            <Upload className="h-4 w-4 mr-1" />
-            Upload
+            <FilePlus className="h-4 w-4 mr-1" />
+            Add file
           </Button>
         </div>
       </div>

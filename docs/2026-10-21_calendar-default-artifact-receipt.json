@@ -1,0 +1,19 @@
+{
+  "prepared": "2026-10-21",
+  "apk": "C:\\Users\\CodyThomas\\projects\\traq-app\\artifacts\\2026-10-21-native-acceptance\\2026-10-21_traq-android-debug_v2.apk",
+  "bytes": 11235379,
+  "sha256": "99ee2066e05d5c0672c0e848f0ef87a8e52da5ad783b811fc113d1e05b5951da",
+  "unit_tests_passed": 217,
+  "unit_files": 11,
+  "lint": "passed",
+  "web_and_native_build": "passed",
+  "android_build": "passed",
+  "signature_verified": true,
+  "web_asset_parity_files": 134,
+  "apk_extracted_offline_e2e": "1 passed",
+  "native_calendar_check": "2026-10-21_native-calendar-check.json",
+  "native_calendar_checks_passed": 3,
+  "project_status_validation": "passed",
+  "ios_compiled": false,
+  "physical_device_verified": false
+}

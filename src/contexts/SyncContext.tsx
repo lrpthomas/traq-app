@@ -22,6 +22,7 @@ import {
   processQueue,
   fullSync,
   queueAssessmentSync,
+  CLOUD_RECOVERY_UNAVAILABLE,
   type SyncState,
   type SyncOperation,
 } from '@/services/syncService'
@@ -40,6 +41,7 @@ interface SyncContextType extends SyncState {
   // Sync progress
   syncProgress: string | null
   isSyncing: boolean
+  recoveryNotice: string
 }
 
 const SyncContext = createContext<SyncContextType | undefined>(undefined)
@@ -56,14 +58,35 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     lastSyncedAt: null,
     pendingCount: 0,
     error: null,
-    isOnline: true,
+    isOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
   })
 
   const [syncProgress, setSyncProgress] = useState<string | null>(null)
   const [isSyncing, setIsSyncing] = useState(false)
 
-  const syncIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const realtimeChannelRef = useRef<RealtimeChannel | null>(null)
+  const inFlightRef = useRef(false)
+  const mountedRef = useRef(true)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scopeRef = useRef({
+    isAuthenticated, userId: user?.id || null,
+    teamId: currentTeam?.id || null, isOnline: state.isOnline,
+  })
+
+  useEffect(() => {
+    scopeRef.current = {
+      isAuthenticated, userId: user?.id || null,
+      teamId: currentTeam?.id || null, isOnline: state.isOnline,
+    }
+  }, [isAuthenticated, user?.id, currentTeam?.id, state.isOnline])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [])
 
   // Update state from localStorage
   const refreshState = useCallback(() => {
@@ -72,6 +95,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       ...newState,
       status: prev.status, // Keep current status
+      error: prev.error, // A storage refresh must not erase a reported sync failure.
     }))
   }, [])
 
@@ -80,141 +104,105 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     refreshState()
   }, [refreshState])
 
-  // Online/offline detection
-  useEffect(() => {
-    const handleOnline = () => {
-      setState(prev => ({ ...prev, isOnline: true, status: 'idle' }))
-      // Trigger sync when coming back online
-      if (isAuthenticated && user) {
-        triggerSync()
+  // One synchronous guard covers manual, timer, reconnect and debounce requests.
+  // Read current scope at admission, never from a callback captured by an effect.
+  const runSync = useCallback(async (includeRecovery: boolean) => {
+    const scope = scopeRef.current
+    if (!scope.isAuthenticated || !scope.userId || !scope.isOnline || inFlightRef.current || !mountedRef.current) return
+    inFlightRef.current = true
+    setIsSyncing(true)
+    setState(prev => ({ ...prev, status: 'syncing', error: null }))
+    setSyncProgress('Uploading assessments...')
+
+    try {
+      let errors: string[]
+      if (includeRecovery) {
+        const result = await fullSync(scope.userId, scope.teamId, (progress) => {
+          if (mountedRef.current) setSyncProgress(progress)
+        })
+        errors = result.errors.length ? result.errors : result.pushed.failed > 0
+          ? [`${result.pushed.failed} assessment uploads failed`] : []
+      } else {
+        const result = await processQueue(scope.userId, scope.teamId, (processed, total) => {
+          if (mountedRef.current) setSyncProgress(`Uploading assessments ${processed}/${total}...`)
+        })
+        errors = result.errors.length ? result.errors : result.failed > 0
+          ? [`${result.failed} assessment uploads failed`] : []
+      }
+      if (mountedRef.current && scopeRef.current.userId === scope.userId && scopeRef.current.teamId === scope.teamId) {
+        setState(prev => ({
+          ...prev,
+          status: errors.length ? 'error' : scopeRef.current.isOnline ? 'idle' : 'offline',
+          error: errors.length ? errors.join(' ') : null,
+        }))
+        refreshState()
+      }
+    } catch (error) {
+      if (mountedRef.current && scopeRef.current.userId === scope.userId && scopeRef.current.teamId === scope.teamId) {
+        setState(prev => ({
+          ...prev, status: 'error',
+          error: error instanceof Error ? error.message : 'Assessment upload failed',
+        }))
+      }
+    } finally {
+      inFlightRef.current = false
+      if (mountedRef.current) {
+        if (scopeRef.current.userId !== scope.userId || scopeRef.current.teamId !== scope.teamId) {
+          setState(prev => ({ ...prev, status: scopeRef.current.isOnline ? 'idle' : 'offline', error: null }))
+        }
+        setIsSyncing(false)
+        setSyncProgress(null)
       }
     }
+  }, [refreshState])
 
+  const triggerSync = useCallback(() => runSync(false), [runSync])
+  const triggerFullSync = useCallback(() => runSync(true), [runSync])
+
+  useEffect(() => {
+    const handleOnline = () => {
+      scopeRef.current = { ...scopeRef.current, isOnline: true }
+      setState(prev => ({ ...prev, isOnline: true }))
+      void triggerSync()
+    }
     const handleOffline = () => {
+      scopeRef.current = { ...scopeRef.current, isOnline: false }
       setState(prev => ({ ...prev, isOnline: false, status: 'offline' }))
     }
-
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
-
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- triggerSync is stable, avoid re-subscribing
-  }, [isAuthenticated, user])
-
-  // Trigger sync (push only)
-  const triggerSync = useCallback(async () => {
-    if (!isAuthenticated || !user || isSyncing || !state.isOnline) return
-
-    setIsSyncing(true)
-    setState(prev => ({ ...prev, status: 'syncing', error: null }))
-    setSyncProgress('Syncing...')
-
-    try {
-      const result = await processQueue(
-        user.id,
-        currentTeam?.id || null,
-        (processed, total) => {
-          setSyncProgress(`Syncing ${processed}/${total}...`)
-        }
-      )
-
-      if (result.failed > 0) {
-        setState(prev => ({
-          ...prev,
-          status: 'error',
-          error: `${result.failed} items failed to sync`,
-        }))
-      } else {
-        setState(prev => ({
-          ...prev,
-          status: 'idle',
-          error: null,
-        }))
-      }
-
-      refreshState()
-    } catch (error) {
-      setState(prev => ({
-        ...prev,
-        status: 'error',
-        error: error instanceof Error ? error.message : 'Sync failed',
-      }))
-    } finally {
-      setIsSyncing(false)
-      setSyncProgress(null)
-    }
-  }, [isAuthenticated, user, currentTeam, isSyncing, state.isOnline, refreshState])
-
-  // Trigger full sync (push + pull)
-  const triggerFullSync = useCallback(async () => {
-    if (!isAuthenticated || !user || isSyncing || !state.isOnline) return
-
-    setIsSyncing(true)
-    setState(prev => ({ ...prev, status: 'syncing', error: null }))
-
-    try {
-      await fullSync(
-        user.id,
-        currentTeam?.id || null,
-        (status) => setSyncProgress(status)
-      )
-
-      setState(prev => ({
-        ...prev,
-        status: 'idle',
-        error: null,
-      }))
-
-      refreshState()
-    } catch (error) {
-      setState(prev => ({
-        ...prev,
-        status: 'error',
-        error: error instanceof Error ? error.message : 'Sync failed',
-      }))
-    } finally {
-      setIsSyncing(false)
-      setSyncProgress(null)
-    }
-  }, [isAuthenticated, user, currentTeam, isSyncing, state.isOnline, refreshState])
+  }, [triggerSync])
 
   // Queue assessment for sync
   const queueAssessment = useCallback((assessment: Assessment, operation: SyncOperation) => {
     queueAssessmentSync(assessment, operation)
     refreshState()
 
-    // Trigger sync after a short delay (debounce)
-    setTimeout(() => {
-      if (state.isOnline && isAuthenticated) {
-        triggerSync()
-      }
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = null
+      void triggerSync()
     }, 2000)
-  }, [state.isOnline, isAuthenticated, triggerSync, refreshState])
+  }, [triggerSync, refreshState])
 
-  // Background sync interval
+  // Initial/account/team changes use the current scope. Connectivity events have
+  // their own handler so reconnect does not schedule a second initial upload.
   useEffect(() => {
-    if (!isAuthenticated || !state.isOnline) return
+    if (isAuthenticated) void triggerSync()
+  }, [isAuthenticated, user?.id, currentTeam?.id, triggerSync])
 
-    // Initial sync
-    triggerSync()
-
-    // Set up interval
-    syncIntervalRef.current = setInterval(() => {
-      if (state.pendingCount > 0) {
-        triggerSync()
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (getSyncState().pendingCount > 0) {
+        void triggerSync()
       }
     }, SYNC_INTERVAL)
-
-    return () => {
-      if (syncIntervalRef.current) {
-        clearInterval(syncIntervalRef.current)
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- interval reads current state, shouldn't restart on state changes
-  }, [isAuthenticated, state.isOnline])
+    return () => clearInterval(timer)
+  }, [triggerSync])
 
   // Real-time subscriptions
   useEffect(() => {
@@ -257,6 +245,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     queueAssessment,
     syncProgress,
     isSyncing,
+    recoveryNotice: CLOUD_RECOVERY_UNAVAILABLE,
   }
 
   return (
