@@ -56,6 +56,7 @@ export interface ConflictInfo {
 
 const SYNC_QUEUE_KEY = 'traq-sync-queue'
 const LAST_SYNC_KEY = 'traq-last-sync'
+const RECORD_OWNERS_KEY = 'traq-record-owners'
 
 /**
  * Release boundary (offline-first v1): cloud photo/file sync is gated by
@@ -147,6 +148,78 @@ function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>
   }
 
   saveSyncQueue(queue)
+}
+
+// =============================================================================
+// RECORD OWNERS
+// =============================================================================
+// Accounts on one device share its records and this queue. Each record belongs
+// to the account that first queued it, or, if it was made while signed out, to
+// the first account that uploads. Only that account may send it, whoever edits
+// it later. Kept apart from the queue so it outlives a finished upload.
+
+type RecordOwners = Record<string, string>
+
+function readOwners(): RecordOwners {
+  if (typeof window === 'undefined') return {}
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(RECORD_OWNERS_KEY) ?? '{}')
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as RecordOwners)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveOwners(owners: RecordOwners): void {
+  if (typeof window === 'undefined') return
+  localStorage.setItem(RECORD_OWNERS_KEY, JSON.stringify(owners))
+}
+
+function claimRecord(entityId: string, userId: string | null): void {
+  if (!userId) return
+  const owners = readOwners()
+  if (owners[entityId]) return
+  saveOwners({ ...owners, [entityId]: userId })
+}
+
+function forgetOwner(entityId: string): void {
+  const owners = readOwners()
+  if (!owners[entityId]) return
+  delete owners[entityId]
+  saveOwners(owners)
+}
+
+/** The account's own queued items, after claiming those made while signed out. */
+function claimQueue(userId: string): SyncQueueItem[] {
+  const queue = getSyncQueue().filter(isRunnableQueueItem)
+  const owners = readOwners()
+  const unowned = queue.filter(item => !owners[item.entityId])
+  if (unowned.length > 0) {
+    for (const item of unowned) owners[item.entityId] = userId
+    try {
+      saveOwners(owners)
+    } catch {
+      // Full device storage must not stop the upload that would free it.
+    }
+  }
+  return queue.filter(item => owners[item.entityId] === userId)
+}
+
+/**
+ * Drop a deleted account's queued work and its hold on local records. Work
+ * waiting for other accounts on this device is kept.
+ */
+export function discardAccountQueue(userId: string): void {
+  const owners = readOwners()
+  const kept = readStoredQueue().filter(item => {
+    const owner = owners[item.entityId]
+    return owner !== undefined && owner !== userId
+  })
+  if (kept.length > 0) saveSyncQueue(kept)
+  else localStorage.removeItem(SYNC_QUEUE_KEY)
+  saveOwners(Object.fromEntries(Object.entries(owners).filter(([, owner]) => owner !== userId)))
 }
 
 function wasAttempted(item: SyncQueueItem): boolean {
@@ -368,12 +441,15 @@ export function localToCloud(
 // =============================================================================
 
 /**
- * Queue an assessment for sync
+ * Queue an assessment for sync. userId is the signed-in account, or null when
+ * signed out; it does not change the owner of a record that already has one.
  */
 export function queueAssessmentSync(
   assessment: Assessment,
-  operation: SyncOperation
+  operation: SyncOperation,
+  userId: string | null = null
 ): void {
+  claimRecord(assessment.id, userId)
   addToQueue({
     operation,
     entityType: 'assessment',
@@ -390,12 +466,14 @@ export function queueAssessmentSync(
  */
 export function cancelAssessmentSync(assessmentId: string): void {
   const existing = findQueuedItem({ entityType: 'assessment', entityId: assessmentId })
-  if (!existing || existing.operation === 'delete') return
-  if (existing.operation === 'create') {
+  if (existing?.operation === 'delete') return
+  if (existing?.operation === 'create') {
     addToQueue({ operation: 'delete', entityType: 'assessment', entityId: assessmentId })
-  } else {
+  } else if (existing) {
     removeFromQueue(existing.id)
   }
+  // A cloud delete, if one was queued, still has to run as the owner.
+  if (!findQueuedItem({ entityType: 'assessment', entityId: assessmentId })) forgetOwner(assessmentId)
 }
 
 /**
@@ -404,9 +482,11 @@ export function cancelAssessmentSync(assessmentId: string): void {
  */
 export function queueMediaSync(
   media: MediaAttachment,
-  operation: SyncOperation
+  operation: SyncOperation,
+  userId: string | null = null
 ): boolean {
   if (!CLOUD_MEDIA_SYNC_ENABLED) return false
+  claimRecord(media.id, userId)
   addToQueue({
     operation,
     entityType: 'media',
@@ -426,7 +506,8 @@ export async function processQueue(
 ): Promise<{ success: number; failed: number; errors: string[] }> {
   // Filter before touching the client: deferred media never reaches Supabase
   // and stays queued untouched (no removal, retry count, or error change).
-  const queue = getSyncQueue().filter(isRunnableQueueItem)
+  // The same goes for work that belongs to another account on this device.
+  const queue = claimQueue(userId)
   if (queue.length === 0) return { success: 0, failed: 0, errors: [] }
   const supabase = getSupabaseClient()
 
@@ -457,7 +538,7 @@ export async function processQueue(
         // An assessment deleted during its own upload is not mirrored.
         const current = findQueuedItem(item)
         if (item.operation !== 'delete' && current && current.operation !== 'delete') {
-          await mirrorAssessment(item.entityData as Assessment).catch(() => undefined)
+          await mirrorAssessment(item.entityData as Assessment, userId).catch(() => undefined)
         }
       } else if (item.entityType === 'media') {
         // Dormant: unreachable until CLOUD_MEDIA_SYNC_ENABLED is true.
@@ -465,6 +546,7 @@ export async function processQueue(
       }
 
       removeFromQueue(item.id)
+      if (item.operation === 'delete' && !findQueuedItem(item)) forgetOwner(item.entityId)
       success++
     } catch (error) {
       const message = error instanceof Error
@@ -638,8 +720,13 @@ async function syncMedia(
 // SYNC STATE
 // =============================================================================
 
-export function getSyncState(): SyncState {
-  const queue = getSyncQueue()
+/** pendingCount covers one account's uploads, or the whole device without one. */
+export function getSyncState(userId: string | null = null): SyncState {
+  const owners = readOwners()
+  const queue = getSyncQueue().filter(item => {
+    const owner = owners[item.entityId]
+    return !userId || !owner || owner === userId
+  })
   const lastSynced = localStorage.getItem(LAST_SYNC_KEY)
 
   return {

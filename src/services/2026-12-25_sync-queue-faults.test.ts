@@ -39,11 +39,12 @@ vi.mock('@/lib/supabase/client', () => ({ getSupabaseClient: () => makeClient() 
 const mirrorAssessment = vi.hoisted(() => vi.fn());
 vi.mock('./mirrorService', () => ({ mirrorAssessment }));
 
-import { getSyncQueue, processQueue, queueAssessmentSync } from './syncService';
+import { cancelAssessmentSync, getSyncQueue, getSyncState, processQueue, queueAssessmentSync } from './syncService';
 import { createEmptyAssessment } from '@/hooks/useAssessment';
 import type { Assessment } from '@/types/traq';
 
 const ACCOUNT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const ACCOUNT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 function syntheticAssessment(notes: string): Assessment {
   return { ...createEmptyAssessment(), notes };
@@ -92,5 +93,80 @@ describe('edits made while the first upload is running', () => {
 
     expect(uploads().map((row) => row.notes)).toEqual(['first record', 'second record, new']);
     expect(getSyncQueue()).toHaveLength(0);
+  });
+});
+
+describe('unsent work belongs to the account that made it', () => {
+  it('is not uploaded by the next account, and uploads when its own account returns', async () => {
+    const work = syntheticAssessment('made by A');
+    queueAssessmentSync(work, 'create', ACCOUNT_A);
+
+    expect(await processQueue(ACCOUNT_B, null)).toEqual({ success: 0, failed: 0, errors: [] });
+    expect(calls).toEqual([]);
+    expect(mirrorAssessment).not.toHaveBeenCalled();
+    expect(getSyncState(ACCOUNT_B).pendingCount).toBe(0);
+    expect(getSyncState(ACCOUNT_A).pendingCount).toBe(1);
+
+    await processQueue(ACCOUNT_A, null);
+    expect(uploads()).toEqual([expect.objectContaining({ id: work.id, user_id: ACCOUNT_A })]);
+    expect(getSyncQueue()).toEqual([]);
+  });
+
+  it('stays with its account when another account edits it on the same device', async () => {
+    const work = syntheticAssessment('made by A');
+    queueAssessmentSync(work, 'create', ACCOUNT_A);
+    queueAssessmentSync({ ...work, notes: 'edited under B' }, 'update', ACCOUNT_B);
+
+    await processQueue(ACCOUNT_B, null);
+    expect(calls).toEqual([]);
+
+    await processQueue(ACCOUNT_A, null);
+    expect(uploads()).toEqual([expect.objectContaining({ notes: 'edited under B', user_id: ACCOUNT_A })]);
+  });
+
+  it('still belongs to its account when edited signed out after an earlier upload', async () => {
+    const work = syntheticAssessment('made by A');
+    queueAssessmentSync(work, 'create', ACCOUNT_A);
+    await processQueue(ACCOUNT_A, null);
+    calls.length = 0;
+    queueAssessmentSync({ ...work, notes: 'edited signed out' }, 'update', null);
+
+    await processQueue(ACCOUNT_B, null);
+    expect(calls).toEqual([]);
+
+    await processQueue(ACCOUNT_A, null);
+    expect(uploads()).toEqual([expect.objectContaining({ notes: 'edited signed out', user_id: ACCOUNT_A })]);
+  });
+
+  it('a cloud delete also waits for the account that uploaded', async () => {
+    const work = syntheticAssessment('made by A');
+    queueAssessmentSync(work, 'create', ACCOUNT_A);
+    childDeleteError = { message: 'connection reset' };
+    await processQueue(ACCOUNT_A, null);
+    calls.length = 0;
+    cancelAssessmentSync(work.id);
+
+    await processQueue(ACCOUNT_B, null);
+    expect(calls).toEqual([]);
+
+    await processQueue(ACCOUNT_A, null);
+    expect(calls).toEqual([{ table: 'assessments', method: 'delete', data: work.id }]);
+  });
+});
+
+describe('work made while signed out', () => {
+  it('uploads under the first account to sign in, and stays with it if that upload fails', async () => {
+    const work = syntheticAssessment('made signed out');
+    queueAssessmentSync(work, 'create');
+    childDeleteError = { message: 'connection reset' };
+    expect((await processQueue(ACCOUNT_A, null)).failed).toBe(1);
+    childDeleteError = null;
+    calls.length = 0;
+
+    await processQueue(ACCOUNT_B, null);
+    expect(calls).toEqual([]);
+
+    await processQueue(ACCOUNT_A, null);
+    expect(uploads()).toEqual([expect.objectContaining({ user_id: ACCOUNT_A })]);
   });
 });

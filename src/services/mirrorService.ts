@@ -129,8 +129,14 @@ async function persistStatus(assessmentId: string, mirror: MirrorStatus): Promis
 /**
  * Mirror one assessment to CanopyGIS. Never throws — every outcome
  * (including network failure) becomes an explicit persisted status.
+ *
+ * ownerId is the account the assessment was uploaded for. If another account
+ * has signed in since, nothing is sent: the token decides whose map it is on.
  */
-export async function mirrorAssessment(assessment: Assessment): Promise<MirrorStatus> {
+export async function mirrorAssessment(
+  assessment: Assessment,
+  ownerId?: string
+): Promise<MirrorStatus> {
   const ts = new Date().toISOString()
   try {
     const supabase = getSupabaseClient()
@@ -140,6 +146,15 @@ export async function mirrorAssessment(assessment: Assessment): Promise<MirrorSt
       return persistStatus(assessment.id, {
         state: 'error',
         detail: 'No TRAQ session token',
+        ts,
+      })
+    }
+
+    const sessionUserId = data?.session?.user?.id
+    if (ownerId && sessionUserId && sessionUserId !== ownerId) {
+      return persistStatus(assessment.id, {
+        state: 'error',
+        detail: 'Signed-in account changed during upload',
         ts,
       })
     }

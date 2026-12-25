@@ -94,7 +94,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   // Update state from localStorage
   const refreshState = useCallback(() => {
-    const newState = getSyncState()
+    const newState = getSyncState(scopeRef.current.userId)
     setState(prev => ({
       ...prev,
       ...newState,
@@ -103,10 +103,10 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }))
   }, [])
 
-  // Initialize state
+  // Initialize state, and recount when the account changes
   useEffect(() => {
     refreshState()
-  }, [refreshState])
+  }, [refreshState, user?.id])
 
   // One synchronous guard covers manual, timer, reconnect and debounce requests.
   // Read current scope at admission, never from a callback captured by an effect.
@@ -171,7 +171,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     await runSync(includeRecovery)
     while (rerunRef.current) {
       rerunRef.current = false
-      if (getSyncState().pendingCount === 0) break
+      if (getSyncState(scopeRef.current.userId).pendingCount === 0) break
       await runSync(false)
     }
   }, [runSync])
@@ -207,7 +207,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   // Queue assessment for sync
   const queueAssessment = useCallback((assessment: Assessment, operation: SyncOperation) => {
-    queueAssessmentSync(assessment, operation)
+    queueAssessmentSync(assessment, operation, scopeRef.current.userId)
     refreshState()
     scheduleSync()
   }, [scheduleSync, refreshState])
@@ -216,7 +216,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     cancelAssessmentSync(assessmentId)
     refreshState()
     // A partly uploaded assessment leaves a cloud delete to send.
-    if (getSyncState().pendingCount > 0) scheduleSync()
+    if (getSyncState(scopeRef.current.userId).pendingCount > 0) scheduleSync()
   }, [scheduleSync, refreshState])
 
   // Initial/account/team changes use the current scope. Connectivity events have
@@ -227,7 +227,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      if (getSyncState().pendingCount > 0) {
+      if (getSyncState(scopeRef.current.userId).pendingCount > 0) {
         void triggerSync()
       }
     }, SYNC_INTERVAL)

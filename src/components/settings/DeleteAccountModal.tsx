@@ -17,12 +17,12 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useSync } from '@/hooks/useSync';
 import { getSupabaseClient } from '@/lib/supabase/client';
+import { discardAccountQueue } from '@/services/syncService';
 
 export interface DeleteAccountModalProps {
   onDeleted?: () => void;
 }
 
-const SYNC_QUEUE_KEY = 'traq-sync-queue';
 const LAST_SYNC_KEY = 'traq-last-sync';
 
 export function DeleteAccountModal({ onDeleted }: DeleteAccountModalProps) {
@@ -132,7 +132,7 @@ export function DeleteAccountModal({ onDeleted }: DeleteAccountModalProps) {
       }
 
       try {
-        localStorage.removeItem(SYNC_QUEUE_KEY);
+        if (user?.id) discardAccountQueue(user.id);
         localStorage.removeItem(LAST_SYNC_KEY);
       } catch {
         // Ignore storage cleanup errors after remote deletion succeeds

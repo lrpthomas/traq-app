@@ -203,3 +203,18 @@ it('an edit whose upload request arrives mid-upload is sent as soon as that uplo
   expect(h.processQueue).toHaveBeenCalledTimes(2)
   expect(screen.getByTestId('busy')).toHaveTextContent('false')
 })
+
+it('queues work under the signed-in account and counts only its uploads after a switch', async () => {
+  vi.useFakeTimers()
+  const view = render(<SyncProvider><Probe /></SyncProvider>)
+  await act(async () => {})
+  fireEvent.click(screen.getByText('Queue'))
+  expect(h.queueAssessmentSync).toHaveBeenCalledWith({ id: 'synthetic' }, 'update', 'synthetic-user')
+  h.getSyncState.mockImplementation((userId: string) => ({
+    status: 'idle', lastSyncedAt: null, pendingCount: userId === 'second-user' ? 0 : 1, error: null, isOnline: true,
+  }))
+  h.user = { id: 'second-user' }
+  await act(async () => { view.rerender(<SyncProvider><Probe /></SyncProvider>) })
+  expect(h.getSyncState).toHaveBeenLastCalledWith('second-user')
+  expect(screen.getByTestId('pending')).toHaveTextContent('0')
+})
