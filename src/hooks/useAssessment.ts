@@ -663,6 +663,7 @@ export function useAssessment(assessmentId?: string) {
  * Hook for listing all assessments
  */
 export function useAssessments() {
+  const { cancelAssessment } = useSync();
   const assessments = useLiveQuery(() =>
     db.assessments.orderBy('updatedAt').reverse().toArray()
   );
@@ -672,7 +673,8 @@ export function useAssessments() {
       await db.assessments.delete(id);
       await db.media.where('assessmentId').equals(id).delete();
     });
-  }, []);
+    cancelAssessment(id);
+  }, [cancelAssessment]);
 
   return {
     assessments: assessments || [],

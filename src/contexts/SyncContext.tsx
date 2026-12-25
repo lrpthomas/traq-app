@@ -22,6 +22,7 @@ import {
   processQueue,
   fullSync,
   queueAssessmentSync,
+  cancelAssessmentSync,
   CLOUD_RECOVERY_UNAVAILABLE,
   type SyncState,
   type SyncOperation,
@@ -37,6 +38,8 @@ interface SyncContextType extends SyncState {
 
   // Queue operations
   queueAssessment: (assessment: Assessment, operation: SyncOperation) => void
+  /** Stop the upload of an assessment that was deleted on this device. */
+  cancelAssessment: (assessmentId: string) => void
 
   // Sync progress
   syncProgress: string | null
@@ -194,17 +197,27 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, [triggerSync])
 
-  // Queue assessment for sync
-  const queueAssessment = useCallback((assessment: Assessment, operation: SyncOperation) => {
-    queueAssessmentSync(assessment, operation)
-    refreshState()
-
+  const scheduleSync = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
       debounceRef.current = null
       void triggerSync()
     }, 2000)
-  }, [triggerSync, refreshState])
+  }, [triggerSync])
+
+  // Queue assessment for sync
+  const queueAssessment = useCallback((assessment: Assessment, operation: SyncOperation) => {
+    queueAssessmentSync(assessment, operation)
+    refreshState()
+    scheduleSync()
+  }, [scheduleSync, refreshState])
+
+  const cancelAssessment = useCallback((assessmentId: string) => {
+    cancelAssessmentSync(assessmentId)
+    refreshState()
+    // A partly uploaded assessment leaves a cloud delete to send.
+    if (getSyncState().pendingCount > 0) scheduleSync()
+  }, [scheduleSync, refreshState])
 
   // Initial/account/team changes use the current scope. Connectivity events have
   // their own handler so reconnect does not schedule a second initial upload.
@@ -260,6 +273,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     triggerSync,
     triggerFullSync,
     queueAssessment,
+    cancelAssessment,
     syncProgress,
     isSyncing,
     recoveryNotice: CLOUD_RECOVERY_UNAVAILABLE,

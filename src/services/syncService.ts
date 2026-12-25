@@ -30,6 +30,8 @@ export interface SyncQueueItem {
   entityData?: Assessment | MediaAttachment
   createdAt: Date
   retryCount: number
+  /** Set just before the first upload attempt: the cloud may hold some of it. */
+  attempted?: boolean
   error?: string
 }
 
@@ -130,7 +132,7 @@ function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>
       // Keep as create with updated data. The new id matters: an upload of the
       // older copy may be running, and it removes its own id when it finishes.
       queue[existingIndex] = { ...existing, id: newItem.id, entityData: item.entityData }
-    } else if (existing.operation === 'create' && item.operation === 'delete') {
+    } else if (existing.operation === 'create' && item.operation === 'delete' && !wasAttempted(existing)) {
       // Remove from queue entirely (never synced)
       queue.splice(existingIndex, 1)
     } else if (item.operation === 'delete') {
@@ -145,6 +147,20 @@ function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>
   }
 
   saveSyncQueue(queue)
+}
+
+function wasAttempted(item: SyncQueueItem): boolean {
+  return item.attempted === true || item.retryCount > 0
+}
+
+/** Best effort: full device storage must not stop the upload itself. */
+function markAttempted(item: SyncQueueItem): void {
+  if (item.attempted) return
+  try {
+    updateQueueItem(item.id, { attempted: true })
+  } catch {
+    // The upload still runs; removing it from the queue frees the space.
+  }
 }
 
 /** The entry now queued for the same record, which may be newer than the one given. */
@@ -367,6 +383,22 @@ export function queueAssessmentSync(
 }
 
 /**
+ * Stop the upload of an assessment that was deleted on this device. A first
+ * upload that has already been attempted may have reached the cloud, so it is
+ * replaced by a cloud delete. A copy that finished uploading earlier is left
+ * as it is: this does not turn a local delete into a cloud delete.
+ */
+export function cancelAssessmentSync(assessmentId: string): void {
+  const existing = findQueuedItem({ entityType: 'assessment', entityId: assessmentId })
+  if (!existing || existing.operation === 'delete') return
+  if (existing.operation === 'create') {
+    addToQueue({ operation: 'delete', entityType: 'assessment', entityId: assessmentId })
+  } else {
+    removeFromQueue(existing.id)
+  }
+}
+
+/**
  * Queue media for sync. Returns false (nothing queued) while
  * CLOUD_MEDIA_SYNC_ENABLED is false; media stays local in v1.
  */
@@ -411,6 +443,8 @@ export async function processQueue(
       continue
     }
 
+    markAttempted(item)
+
     try {
       if (item.entityType === 'assessment') {
         await syncAssessment(supabase, item, userId, teamId)
@@ -420,7 +454,9 @@ export async function processQueue(
         // NEVER fails the primary sync — every outcome is recorded on
         // the assessment as `mirror` and replays are idempotent
         // server-side, so the next sync retries naturally.
-        if (item.operation !== 'delete') {
+        // An assessment deleted during its own upload is not mirrored.
+        const current = findQueuedItem(item)
+        if (item.operation !== 'delete' && current && current.operation !== 'delete') {
           await mirrorAssessment(item.entityData as Assessment).catch(() => undefined)
         }
       } else if (item.entityType === 'media') {
