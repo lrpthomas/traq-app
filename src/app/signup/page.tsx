@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
+import { PRIVACY_POLICY_URL } from '@/lib/2026-12-25_policy-links'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -257,13 +258,16 @@ export default function SignupPage() {
 
           <p className="text-xs text-center text-muted-foreground">
             By signing up, you agree to our{' '}
-            <Link href="/terms" className="text-accent hover:underline">
-              Terms of Service
-            </Link>{' '}
-            and{' '}
-            <Link href="/privacy" className="text-accent hover:underline">
+            {/* Not a link: no Terms of Service page has been published yet. */}
+            Terms of Service and{' '}
+            <a
+              href={PRIVACY_POLICY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent hover:underline"
+            >
               Privacy Policy
-            </Link>
+            </a>
           </p>
         </CardContent>
 

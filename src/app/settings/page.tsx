@@ -20,6 +20,7 @@ import { db, DEFAULT_SETTINGS, initializeSettings } from '@/lib/db';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
+import { PRIVACY_POLICY_URL } from '@/lib/2026-12-25_policy-links';
 import type { AppSettings } from '@/types/traq';
 import { BackupControls } from '@/components/2026-10-17_backup-controls';
 import { CanopyControls } from '@/components/sync/2026-10-27_CanopyControls';
@@ -479,6 +480,17 @@ export default function SettingsPage() {
             )}
           </CardContent>
         </Card>
+
+        <p className="text-center text-sm">
+          <a
+            href={PRIVACY_POLICY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent hover:underline"
+          >
+            Privacy Policy
+          </a>
+        </p>
       </div>
     </div>
   );
