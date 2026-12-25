@@ -20,6 +20,7 @@
 
 import { db } from '@/lib/db'
 import { getSupabaseClient } from '@/lib/supabase/client'
+import { fetchWithTimeout } from '@/lib/2026-12-25_fetch-with-timeout'
 import type { Assessment, MirrorStatus } from '@/types/traq'
 
 export type { MirrorState, MirrorStatus } from '@/types/traq'
@@ -159,7 +160,7 @@ export async function mirrorAssessment(
       })
     }
 
-    const response = await fetch(TRAQ_MIRROR_URL, {
+    const response = await fetchWithTimeout(TRAQ_MIRROR_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
