@@ -66,6 +66,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   const realtimeChannelRef = useRef<RealtimeChannel | null>(null)
   const inFlightRef = useRef(false)
+  const rerunRef = useRef(false)
   const mountedRef = useRef(true)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scopeRef = useRef({
@@ -156,8 +157,24 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refreshState])
 
-  const triggerSync = useCallback(() => runSync(false), [runSync])
-  const triggerFullSync = useCallback(() => runSync(true), [runSync])
+  // A request refused because an upload is running is remembered, not dropped:
+  // the work it was for (an edit, a different account) may have been queued too
+  // late for that upload. It runs once, afterwards, if anything is still pending.
+  const requestSync = useCallback(async (includeRecovery: boolean) => {
+    if (inFlightRef.current) {
+      rerunRef.current = true
+      return
+    }
+    await runSync(includeRecovery)
+    while (rerunRef.current) {
+      rerunRef.current = false
+      if (getSyncState().pendingCount === 0) break
+      await runSync(false)
+    }
+  }, [runSync])
+
+  const triggerSync = useCallback(() => requestSync(false), [requestSync])
+  const triggerFullSync = useCallback(() => requestSync(true), [requestSync])
 
   useEffect(() => {
     const handleOnline = () => {

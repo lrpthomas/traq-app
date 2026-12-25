@@ -187,3 +187,19 @@ it('rapid queued edits debounce to one upload after the most recent edit', async
   await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
   expect(h.processQueue).toHaveBeenCalledOnce()
 })
+
+it('an edit whose upload request arrives mid-upload is sent as soon as that upload ends', async () => {
+  vi.useFakeTimers()
+  await act(async () => { render(<SyncProvider><Probe /></SyncProvider>) })
+  h.processQueue.mockClear()
+  let finish!: (value: { success: number; failed: number; errors: string[] }) => void
+  h.processQueue.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  fireEvent.click(screen.getByText('Upload'))
+  fireEvent.click(screen.getByText('Queue'))
+  h.getSyncState.mockReturnValue({ status: 'idle', lastSyncedAt: null, pendingCount: 1, error: null, isOnline: true })
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+  expect(h.processQueue).toHaveBeenCalledOnce()
+  await act(async () => { finish({ success: 1, failed: 0, errors: [] }) })
+  expect(h.processQueue).toHaveBeenCalledTimes(2)
+  expect(screen.getByTestId('busy')).toHaveTextContent('false')
+})

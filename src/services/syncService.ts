@@ -127,8 +127,9 @@ function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>
     // Merge operations intelligently
     const existing = queue[existingIndex]
     if (existing.operation === 'create' && item.operation === 'update') {
-      // Keep as create with updated data
-      queue[existingIndex] = { ...existing, entityData: item.entityData }
+      // Keep as create with updated data. The new id matters: an upload of the
+      // older copy may be running, and it removes its own id when it finishes.
+      queue[existingIndex] = { ...existing, id: newItem.id, entityData: item.entityData }
     } else if (existing.operation === 'create' && item.operation === 'delete') {
       // Remove from queue entirely (never synced)
       queue.splice(existingIndex, 1)
@@ -144,6 +145,13 @@ function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>
   }
 
   saveSyncQueue(queue)
+}
+
+/** The entry now queued for the same record, which may be newer than the one given. */
+function findQueuedItem(item: Pick<SyncQueueItem, 'entityType' | 'entityId'>): SyncQueueItem | undefined {
+  return getSyncQueue().find(
+    q => q.entityType === item.entityType && q.entityId === item.entityId
+  )
 }
 
 function removeFromQueue(itemId: string): void {
@@ -395,7 +403,13 @@ export async function processQueue(
   const errors: string[] = []
 
   for (let i = 0; i < queue.length; i++) {
-    const item = queue[i]
+    // Re-read: this record may have been edited or removed from the queue
+    // while an earlier item was uploading.
+    const item = findQueuedItem(queue[i])
+    if (!item) {
+      onProgress?.(i + 1, queue.length)
+      continue
+    }
 
     try {
       if (item.entityType === 'assessment') {
