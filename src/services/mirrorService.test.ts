@@ -17,15 +17,17 @@ vi.mock('@/lib/db', () => ({
 }));
 
 let mockToken: string | null = 'traq-session-token';
+let mockSessionUser: { id: string } | undefined;
 vi.mock('@/lib/supabase/client', () => ({
   getSupabaseClient: () => ({
     auth: {
       getSession: async () => ({
-        data: { session: mockToken ? { access_token: mockToken } : null },
+        data: { session: mockToken ? { access_token: mockToken, user: mockSessionUser } : null },
       }),
     },
     // processQueue's chainable surface (used by the sync-isolation test)
     from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       upsert: async () => ({ error: null }),
       insert: async () => ({ error: null }),
       delete: () => ({ eq: async () => ({ error: null }) }),
@@ -74,6 +76,7 @@ function fullAssessment(): Assessment {
 beforeEach(() => {
   vi.clearAllMocks();
   mockToken = 'traq-session-token';
+  mockSessionUser = undefined;
 });
 
 describe('buildMirrorPayload', () => {
@@ -120,6 +123,16 @@ describe('mirrorAssessment — response mapping + persistence', () => {
     expect(status.detail).toContain('token');
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(mockUpdate).toHaveBeenCalledWith('traq-abc', { mirror: status });
+  });
+
+  it('a different account signed in since the upload began → error status, fetch never called', async () => {
+    mockSessionUser = { id: 'account-b' };
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const status = await mirrorAssessment(fullAssessment(), 'account-a');
+    expect(status.state).toBe('error');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('200 mirrored → featureId + geoSource persisted; token + URL used', async () => {
@@ -179,6 +192,7 @@ describe('sync isolation — the mirror can never fail the primary sync', () => 
     );
     localStorage.clear();
     const { processQueue, queueAssessmentSync } = await import('./syncService');
+    mockSessionUser = { id: '44444444-4444-4444-8444-444444444444' };
     queueAssessmentSync(fullAssessment(), 'create');
     const result = await processQueue('44444444-4444-4444-8444-444444444444', null);
     expect(result.success).toBe(1);

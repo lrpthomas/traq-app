@@ -22,6 +22,7 @@ import {
   processQueue,
   fullSync,
   queueAssessmentSync,
+  cancelAssessmentSync,
   CLOUD_RECOVERY_UNAVAILABLE,
   type SyncState,
   type SyncOperation,
@@ -37,6 +38,8 @@ interface SyncContextType extends SyncState {
 
   // Queue operations
   queueAssessment: (assessment: Assessment, operation: SyncOperation) => void
+  /** Stop the upload of an assessment that was deleted on this device. */
+  cancelAssessment: (assessmentId: string) => void
 
   // Sync progress
   syncProgress: string | null
@@ -57,6 +60,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     status: 'idle',
     lastSyncedAt: null,
     pendingCount: 0,
+    waitingCount: 0,
     error: null,
     isOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
   })
@@ -66,6 +70,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   const realtimeChannelRef = useRef<RealtimeChannel | null>(null)
   const inFlightRef = useRef(false)
+  const rerunRef = useRef(false)
   const mountedRef = useRef(true)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scopeRef = useRef({
@@ -90,7 +95,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   // Update state from localStorage
   const refreshState = useCallback(() => {
-    const newState = getSyncState()
+    const newState = getSyncState(scopeRef.current.userId)
     setState(prev => ({
       ...prev,
       ...newState,
@@ -99,10 +104,10 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }))
   }, [])
 
-  // Initialize state
+  // Initialize state, and recount when the account changes
   useEffect(() => {
     refreshState()
-  }, [refreshState])
+  }, [refreshState, user?.id])
 
   // One synchronous guard covers manual, timer, reconnect and debounce requests.
   // Read current scope at admission, never from a callback captured by an effect.
@@ -156,8 +161,24 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refreshState])
 
-  const triggerSync = useCallback(() => runSync(false), [runSync])
-  const triggerFullSync = useCallback(() => runSync(true), [runSync])
+  // A request refused because an upload is running is remembered, not dropped:
+  // the work it was for (an edit, a different account) may have been queued too
+  // late for that upload. It runs once, afterwards, if anything is still pending.
+  const requestSync = useCallback(async (includeRecovery: boolean) => {
+    if (inFlightRef.current) {
+      rerunRef.current = true
+      return
+    }
+    await runSync(includeRecovery)
+    while (rerunRef.current) {
+      rerunRef.current = false
+      if (getSyncState(scopeRef.current.userId).pendingCount === 0) break
+      await runSync(false)
+    }
+  }, [runSync])
+
+  const triggerSync = useCallback(() => requestSync(false), [requestSync])
+  const triggerFullSync = useCallback(() => requestSync(true), [requestSync])
 
   useEffect(() => {
     const handleOnline = () => {
@@ -177,17 +198,27 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, [triggerSync])
 
-  // Queue assessment for sync
-  const queueAssessment = useCallback((assessment: Assessment, operation: SyncOperation) => {
-    queueAssessmentSync(assessment, operation)
-    refreshState()
-
+  const scheduleSync = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
       debounceRef.current = null
       void triggerSync()
     }, 2000)
-  }, [triggerSync, refreshState])
+  }, [triggerSync])
+
+  // Queue assessment for sync
+  const queueAssessment = useCallback((assessment: Assessment, operation: SyncOperation) => {
+    queueAssessmentSync(assessment, operation, scopeRef.current.userId)
+    refreshState()
+    scheduleSync()
+  }, [scheduleSync, refreshState])
+
+  const cancelAssessment = useCallback((assessmentId: string) => {
+    cancelAssessmentSync(assessmentId, scopeRef.current.userId)
+    refreshState()
+    // A partly uploaded assessment leaves a cloud delete to send.
+    if (getSyncState(scopeRef.current.userId).pendingCount > 0) scheduleSync()
+  }, [scheduleSync, refreshState])
 
   // Initial/account/team changes use the current scope. Connectivity events have
   // their own handler so reconnect does not schedule a second initial upload.
@@ -197,7 +228,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      if (getSyncState().pendingCount > 0) {
+      if (getSyncState(scopeRef.current.userId).pendingCount > 0) {
         void triggerSync()
       }
     }, SYNC_INTERVAL)
@@ -243,6 +274,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     triggerSync,
     triggerFullSync,
     queueAssessment,
+    cancelAssessment,
     syncProgress,
     isSyncing,
     recoveryNotice: CLOUD_RECOVERY_UNAVAILABLE,

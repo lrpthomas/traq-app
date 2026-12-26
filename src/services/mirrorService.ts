@@ -20,6 +20,7 @@
 
 import { db } from '@/lib/db'
 import { getSupabaseClient } from '@/lib/supabase/client'
+import { fetchWithTimeout } from '@/lib/2026-12-25_fetch-with-timeout'
 import type { Assessment, MirrorStatus } from '@/types/traq'
 
 export type { MirrorState, MirrorStatus } from '@/types/traq'
@@ -129,8 +130,14 @@ async function persistStatus(assessmentId: string, mirror: MirrorStatus): Promis
 /**
  * Mirror one assessment to CanopyGIS. Never throws — every outcome
  * (including network failure) becomes an explicit persisted status.
+ *
+ * ownerId is the account the assessment was uploaded for. If another account
+ * has signed in since, nothing is sent: the token decides whose map it is on.
  */
-export async function mirrorAssessment(assessment: Assessment): Promise<MirrorStatus> {
+export async function mirrorAssessment(
+  assessment: Assessment,
+  ownerId?: string
+): Promise<MirrorStatus> {
   const ts = new Date().toISOString()
   try {
     const supabase = getSupabaseClient()
@@ -144,7 +151,16 @@ export async function mirrorAssessment(assessment: Assessment): Promise<MirrorSt
       })
     }
 
-    const response = await fetch(TRAQ_MIRROR_URL, {
+    const sessionUserId = data?.session?.user?.id
+    if (ownerId && sessionUserId && sessionUserId !== ownerId) {
+      return persistStatus(assessment.id, {
+        state: 'error',
+        detail: 'Signed-in account changed during upload',
+        ts,
+      })
+    }
+
+    const response = await fetchWithTimeout(TRAQ_MIRROR_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

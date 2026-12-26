@@ -23,6 +23,7 @@ function makeClient() {
   };
   const ok = () => Promise.resolve({ data: null, error: null });
   return {
+    auth: { getSession: async () => ({ data: { session: { user: { id: USER_ID } } }, error: null }) },
     from: (table: string) => ({
       upsert: () => {
         rec(table, 'upsert');
@@ -31,7 +32,10 @@ function makeClient() {
       insert: () => { rec(table, 'insert'); return ok(); },
       delete: () => ({ eq: () => { rec(table, 'delete'); return ok(); } }),
       update: () => ({ eq: () => { rec(table, 'update'); return ok(); } }),
-      select: () => ({ eq: () => ({ single: () => { rec(table, 'select'); return ok(); } }) }),
+      select: () => ({ eq: () => ({
+        single: () => { rec(table, 'select'); return ok(); },
+        maybeSingle: ok, // owner lookup
+      }) }),
     }),
     storage: {
       from: (bucket: string) => ({

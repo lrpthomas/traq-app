@@ -24,6 +24,7 @@ import {
   Check,
   AlertCircle,
   Loader2,
+  UserX,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -37,6 +38,7 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
   const {
     status,
     pendingCount,
+    waitingCount,
     lastSyncedAt,
     isOnline,
     isSyncing,
@@ -80,6 +82,9 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
     if (pendingCount > 0) {
       return <RefreshCw className="h-4 w-4 text-amber-500" />
     }
+    if (waitingCount > 0) {
+      return <UserX className="h-4 w-4 text-amber-500" />
+    }
     return lastSyncedAt
       ? <Check className="h-4 w-4 text-green-500" />
       : <Cloud className="h-4 w-4 text-gray-400" />
@@ -90,9 +95,13 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
     if (isSyncing) return 'Uploading assessments...'
     if (status === 'error') return 'Assessment upload failed'
     if (pendingCount > 0) return 'Waiting to upload'
+    if (waitingCount > 0) return 'Waiting for another account'
     return 'Assessment uploads idle'
   }
   const pendingText = `${pendingCount} uploads pending`
+  const waitingText = waitingCount > 0
+    ? `${waitingCount} ${waitingCount === 1 ? 'change' : 'changes'} saved on this device can't be uploaded by this account. Sign in with the account that owns the assessment to upload.`
+    : null
 
   if (variant === 'compact') {
     return (
@@ -104,7 +113,7 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
               size="sm"
               onClick={() => isOnline && !isSyncing && triggerSync()}
               disabled={!isOnline || isSyncing}
-              aria-label={`${getStatusText()}; ${pendingText}`}
+              aria-label={[getStatusText(), pendingText, waitingText].filter(Boolean).join('; ')}
               className={cn('gap-1.5 px-2', className)}
             >
               {getStatusIcon()}
@@ -120,6 +129,7 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
               <p className="font-medium">{getStatusText()}</p>
               <p className="text-gray-500">{lastSyncText}</p>
               <p>{pendingText}</p>
+              {waitingText && <p>{waitingText}</p>}
               <p>{recoveryNotice} Photo uploads are also unavailable.</p>
               {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
             </div>
@@ -138,6 +148,7 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
           <p className="text-sm font-medium">{getStatusText()}</p>
           <p className="text-xs text-gray-500">{lastSyncText}</p>
           <p className="text-xs text-gray-500">{pendingText}</p>
+          {waitingText && <p className="text-xs text-amber-700 dark:text-amber-400">{waitingText}</p>}
           <p className="text-xs text-gray-500">{recoveryNotice} Photo uploads are also unavailable.</p>
         </div>
       </div>
@@ -166,12 +177,12 @@ export function SyncStatus({ variant = 'compact', className }: SyncStatusProps) 
  */
 export function SyncFloatingIndicator() {
   const { isAuthenticated } = useAuth()
-  const { pendingCount, isSyncing, isOnline, status } = useSync()
+  const { pendingCount, waitingCount, isSyncing, isOnline, status } = useSync()
 
   if (!isAuthenticated) return null
 
   // Only show when there's something to indicate
-  if (isOnline && !isSyncing && pendingCount === 0 && status !== 'error') {
+  if (isOnline && !isSyncing && pendingCount === 0 && waitingCount === 0 && status !== 'error') {
     return null
   }
 
@@ -182,12 +193,12 @@ export function SyncFloatingIndicator() {
         !isOnline && 'bg-gray-100 text-gray-600',
         isSyncing && 'bg-blue-100 text-blue-700',
         status === 'error' && 'bg-red-100 text-red-700',
-        pendingCount > 0 && status !== 'error' && !isSyncing && 'bg-amber-100 text-amber-700'
+        (pendingCount > 0 || waitingCount > 0) && status !== 'error' && !isSyncing && 'bg-amber-100 text-amber-700'
       )}>
         {!isOnline && <CloudOff className="h-4 w-4" />}
         {isSyncing && <Loader2 className="h-4 w-4 animate-spin" />}
         {status === 'error' && <AlertCircle className="h-4 w-4" />}
-        {pendingCount > 0 && status !== 'error' && !isSyncing && (
+        {(pendingCount > 0 || waitingCount > 0) && status !== 'error' && !isSyncing && (
           <Cloud className="h-4 w-4" />
         )}
         <span className="text-sm font-medium">
@@ -196,6 +207,7 @@ export function SyncFloatingIndicator() {
             isSyncing ? 'Uploading...' : null,
             status === 'error' ? 'Upload failed' : null,
             pendingCount > 0 ? `${pendingCount} uploads pending` : null,
+            waitingCount > 0 ? `${waitingCount} waiting for another account` : null,
           ].filter(Boolean).join(' · ')}
         </span>
       </div>

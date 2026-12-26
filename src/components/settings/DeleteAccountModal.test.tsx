@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DeleteAccountModal } from './DeleteAccountModal';
+import { getSyncQueue, queueAssessmentSync } from '@/services/syncService';
+import { createEmptyAssessment } from '@/hooks/useAssessment';
 
 const authState = vi.hoisted(() => ({
   isAuthenticated: true,
@@ -130,6 +132,24 @@ describe('DeleteAccountModal', () => {
     expect(localStorage.getItem('traq-last-sync')).toBeNull();
     expect(onDeleted).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it("discards only the deleted account's pending uploads, not another account's", async () => {
+    const mine = { ...createEmptyAssessment(), notes: 'made by user-1' };
+    const theirs = { ...createEmptyAssessment(), notes: 'made by user-2' };
+    queueAssessmentSync(mine, 'create', 'user-1');
+    queueAssessmentSync(theirs, 'create', 'user-2');
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ deleted: true }), { status: 200 }),
+    ) as unknown as typeof fetch;
+
+    render(<DeleteAccountModal />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Account' }));
+    fireEvent.change(screen.getByLabelText(/Type DELETE/i), { target: { value: 'DELETE' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Permanently Delete Account' }));
+
+    await waitFor(() => expect(authState.signOut).toHaveBeenCalledTimes(1));
+    expect(getSyncQueue().map((item) => item.entityId)).toEqual([theirs.id]);
   });
 
   it('keeps dialog open and does not sign out when server returns an error', async () => {

@@ -27,6 +27,7 @@ const mockState = {
 
 function makeClient() {
   return {
+    auth: { getSession: async () => ({ data: { session: { user: { id: USER_ID } } }, error: null }) },
     from: (table: string) => ({
       insert: (data: unknown) => {
         calls.push({ kind: 'table', target: table, method: 'insert', args: [data] });

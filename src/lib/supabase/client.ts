@@ -15,6 +15,7 @@ import { createClient as createSupabaseClient, type SupabaseClient } from '@supa
 import { Capacitor } from '@capacitor/core'
 import type { Database } from '@/types/supabase'
 import { WEB_AUTH_CALLBACK_PATH } from '@/lib/auth/2026-10-20_auth-callback'
+import { fetchWithTimeout } from '@/lib/2026-12-25_fetch-with-timeout'
 
 export function createClient(): SupabaseClient<Database> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -28,11 +29,14 @@ export function createClient(): SupabaseClient<Database> {
         autoRefreshToken: true,
         storage: window.localStorage,
       },
+      global: { fetch: fetchWithTimeout },
     }) as unknown as SupabaseClient<Database>
   }
   // Snapshot first: supabase-js auto-initialises and strips ?code= from the URL.
   captureInitialWebCallbackQuery()
-  return createBrowserClient<Database>(url, key) as unknown as SupabaseClient<Database>
+  return createBrowserClient<Database>(url, key, {
+    global: { fetch: fetchWithTimeout },
+  }) as unknown as SupabaseClient<Database>
 }
 
 let initialWebCallbackQuery: string | null = null

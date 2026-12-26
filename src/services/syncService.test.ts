@@ -21,7 +21,9 @@ let upsertError: { message: string } | null = null;
 
 function makeClient() {
   return {
+    auth: { getSession: async () => ({ data: { session: { user: { id: USER_ID } } }, error: null }) },
     from: (table: string) => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       upsert: (data: unknown, opts: unknown) => {
         calls.push({ table, method: 'upsert', args: [data, opts] });
         return Promise.resolve({ error: table === 'assessments' ? upsertError : null });
