@@ -28,7 +28,7 @@ import {
   queueAssessmentSync,
 } from './syncService';
 import { SyncFloatingIndicator, SyncStatus } from '@/components/sync/SyncStatus';
-import { SyncProvider } from '@/contexts/SyncContext';
+import { SyncProvider, useSync } from '@/contexts/SyncContext';
 import { createEmptyAssessment } from '@/hooks/useAssessment';
 import type { Assessment } from '@/types/traq';
 
@@ -56,10 +56,10 @@ function uploadedByOldVersion(user: string, notes: string, team: string | null =
   return assessment;
 }
 /** A queue entry as the released version stored it. */
-function queueAsOldVersion(assessment: Assessment, operation: 'create' | 'update') {
+function queueAsOldVersion(assessment: Assessment, operation: 'create' | 'update', retryCount = 0) {
   localStorage.setItem(QUEUE_KEY, JSON.stringify([{
     id: 'old-entry', operation, entityType: 'assessment', entityId: assessment.id,
-    entityData: assessment, createdAt: '2026-12-01T10:00:00.000Z', retryCount: 0,
+    entityData: assessment, createdAt: '2026-12-01T10:00:00.000Z', retryCount,
   }]));
 }
 
@@ -191,10 +191,9 @@ describe('deleting a record whose first upload was queued as an update', () => {
 
   it('waits for the owner when an old, half-finished upload was refused for another account', async () => {
     const work = uploadedByOldVersion(A, 'partial');
-    queueAsOldVersion(work, 'create');
-    localStorage.setItem(QUEUE_KEY, localStorage.getItem(QUEUE_KEY)!.replace('"retryCount":0', '"retryCount":1'));
+    queueAsOldVersion(work, 'create', 1);
     await uploadAs(B);
-    cancelAssessmentSync(work.id);
+    cancelAssessmentSync(work.id, B);
     await uploadAs(B);
     expect(cloud.row(work.id)).toBeDefined();
     expect(getSyncQueue()).toHaveLength(1);
@@ -219,6 +218,133 @@ describe('deleting a record whose first upload was queued as an update', () => {
     expect(cloud.row(work.id)).toBeUndefined();
     expect(getSyncQueue()).toEqual([]);
   });
+});
+
+describe('deleting a record while the cloud is refusing its upload', () => {
+  /** Delete the record on the device while the next upload request is in flight. */
+  const deleteDuringUpload = (id: string, user: string) => {
+    cloud.before = ({ method }) => {
+      if (method !== 'upsert') return;
+      cloud.before = null;
+      cancelAssessmentSync(id, user);
+    };
+  };
+  const refuseUpserts = () => {
+    cloud.fail = ({ method }) => (method === 'upsert'
+      ? { code: '42501', message: 'new row violates row-level security policy' } as { message: string } : null);
+  };
+
+  it.each(['create', 'update'] as const)(
+    "leaves the owner's finished copy alone (%s queued by the released version)", async (operation) => {
+      const work = uploadedByOldVersion(A, 'finished');
+      cloud.tables.assessment_targets.push({ id: 'target', assessment_id: work.id });
+      queueAsOldVersion(edited(work, 'A unsent edit'), operation);
+      deleteDuringUpload(work.id, B);
+      await uploadAs(B);
+      expect(getSyncQueue()).toEqual([]);
+
+      await uploadAs(A);
+      expect(cloudNotes(work.id)).toBe('finished');
+      expect(cloud.tables.assessment_targets).toHaveLength(1);
+    });
+
+  it('sends no cloud delete for the owner through the app itself', async () => {
+    const work = uploadedByOldVersion(A, 'finished');
+    queueAsOldVersion(edited(work, 'A unsent edit'), 'update');
+    deleteDuringUpload(work.id, B);
+    await uploadAs(B);
+
+    h.user = { id: A };
+    cloud.session = A;
+    await act(async () => { render(<SyncProvider><SyncStatus variant="full" /></SyncProvider>); });
+    await waitFor(() => expect(screen.getByText('Assessment uploads idle')).toBeInTheDocument());
+    expect(cloud.row(work.id)).toBeDefined();
+    expect(cloud.calls.some((call) => call.method === 'delete')).toBe(false);
+  });
+
+  it('leaves no delete that no account can finish', async () => {
+    const work = uploadedByOldVersion(A, 'v1');
+    queueAssessmentSync(edited(work, 'B edit'), 'update', B);
+    deleteDuringUpload(work.id, B);
+    await uploadAs(B);
+    expect(getSyncQueue()).toEqual([]);
+    expect(getSyncState(A).waitingCount).toBe(0);
+    expect(cloudNotes(work.id)).toBe('v1');
+  });
+
+  it("clears an account's own new work, with no error for a record that is gone", async () => {
+    const work = record('made by A');
+    queueAssessmentSync(work, 'create', A);
+    refuseUpserts();
+    deleteDuringUpload(work.id, A);
+    expect(await uploadAs(A)).toMatchObject({ failed: 0, errors: [] });
+    expect(getSyncQueue()).toEqual([]);
+  });
+
+  it("still removes the owner's half-finished copy left by the released version", async () => {
+    const work = uploadedByOldVersion(A, 'partial');
+    queueAsOldVersion(work, 'create', 1);
+    deleteDuringUpload(work.id, B);
+    await uploadAs(B);
+    await uploadAs(B);
+    expect(getSyncState(B)).toMatchObject({ pendingCount: 0, waitingCount: 1 });
+
+    await uploadAs(A);
+    expect(cloud.row(work.id)).toBeUndefined();
+    expect(getSyncQueue()).toEqual([]);
+  });
+
+  it('still removes a copy another account may have left before the refusal', async () => {
+    const work = record('made signed out');
+    queueAssessmentSync(work, 'create');
+    // A's request was stored, but the reply never arrived.
+    cloud.after = ({ method }) => { if (method === 'upsert') throw new Error('Request timed out after 30 seconds'); };
+    await uploadAs(A);
+    cloud.after = null;
+    deleteDuringUpload(work.id, B);
+    await uploadAs(B);
+    expect(cloud.row(work.id)).toBeDefined();
+
+    await uploadAs(A);
+    expect(cloud.row(work.id)).toBeUndefined();
+    expect(getSyncQueue()).toEqual([]);
+  });
+});
+
+it('a failed upload from the released version, deleted while signed out, does not wait for ever', async () => {
+  const work = record('never reached the cloud');
+  queueAsOldVersion(work, 'create', 1);
+  cancelAssessmentSync(work.id);
+  await uploadAs(A);
+  expect(getSyncQueue()).toEqual([]);
+});
+
+it('the same delete made by one account is not finished by another that sees no copy', async () => {
+  const work = uploadedByOldVersion(A, 'partial');
+  queueAsOldVersion(work, 'create', 1);
+  cancelAssessmentSync(work.id, A);
+  await uploadAs(B);
+  expect(getSyncState(B)).toMatchObject({ pendingCount: 0, waitingCount: 1 });
+  await uploadAs(A);
+  expect(cloud.row(work.id)).toBeUndefined();
+  expect(getSyncQueue()).toEqual([]);
+});
+
+it('a failed upload from the released version, deleted before its retry, does not wait for ever', async () => {
+  const work = record('never reached the cloud');
+  queueAsOldVersion(work, 'create', 1);
+  h.user = { id: A };
+  cloud.session = A;
+  let remove: (id: string) => void = () => undefined;
+  const Remove = () => { remove = useSync().cancelAssessment; return null; };
+  cloud.fail = () => ({ message: 'connection reset' });
+  await act(async () => { render(<SyncProvider><Remove /></SyncProvider>); });
+  cloud.fail = null;
+
+  act(() => remove(work.id));
+  await act(async () => { await uploadAs(A); });
+  expect(getSyncQueue()).toEqual([]);
+  expect(getSyncState(A)).toMatchObject({ pendingCount: 0, waitingCount: 0 });
 });
 
 describe('a session change partway through a queue', () => {
@@ -374,6 +500,25 @@ describe('unsent new work', () => {
     expect(result.errors[0]).toContain('row-level security');
     expect(getSyncState(A)).toMatchObject({ pendingCount: 1, waitingCount: 0 });
   });
+});
+
+it("a refused update to the account's own record is an error, not a wait for another account", async () => {
+  const work = record('v1');
+  queueAssessmentSync(work, 'create', A);
+  await uploadAs(A);
+  queueAssessmentSync(edited(work, 'v2'), 'update', A);
+  cloud.fail = ({ method }) => (method === 'upsert'
+    ? { code: '42501', message: 'new row violates row-level security policy' } as { message: string } : null);
+  // The first try uses the owner recorded here, the second asks the cloud.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await uploadAs(A);
+    expect(result.failed).toBe(1);
+    expect(result.errors[0]).toContain('row-level security');
+    expect(getSyncState(A)).toMatchObject({ pendingCount: 1, waitingCount: 0 });
+  }
+  cloud.fail = null;
+  await uploadAs(A);
+  expect(cloudNotes(work.id)).toBe('v2');
 });
 
 it("deleting an account keeps the real owner's edit that the account could not upload", async () => {

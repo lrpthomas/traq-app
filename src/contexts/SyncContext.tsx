@@ -214,7 +214,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   }, [scheduleSync, refreshState])
 
   const cancelAssessment = useCallback((assessmentId: string) => {
-    cancelAssessmentSync(assessmentId)
+    cancelAssessmentSync(assessmentId, scopeRef.current.userId)
     refreshState()
     // A partly uploaded assessment leaves a cloud delete to send.
     if (getSyncState(scopeRef.current.userId).pendingCount > 0) scheduleSync()

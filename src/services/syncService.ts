@@ -30,7 +30,10 @@ export interface SyncQueueItem {
   entityData?: Assessment | MediaAttachment
   createdAt: Date
   retryCount: number
-  /** Account that started this unsent work; unset if signed out or queued by an older version. */
+  /**
+   * Account that started this unsent work; unset if signed out or queued by an
+   * older version. On a delete of such work, the account that asked for it.
+   */
   madeBy?: string
   /** Accounts that saved changes now waiting in this entry. */
   editors?: string[]
@@ -154,8 +157,14 @@ function addToQueue(
       return
     }
     // Which account holds the copy is looked up when it is not known here.
-    if (!newItem.copyHolders?.length) newItem.copyHolders = undefined
-    newItem.heldFrom = undefined
+    if (newItem.copyHolders?.length) {
+      newItem.heldFrom = undefined
+    } else {
+      newItem.copyHolders = undefined
+      newItem.madeBy ??= userId ?? undefined
+      // Keep refusals: they prove that the copy is another account's.
+      newItem.heldFrom = existing?.heldFrom
+    }
   }
 
   if (!existing) {
@@ -299,6 +308,22 @@ function holdFor(item: SyncQueueItem, userId: string): void {
   noteOnRecord(item, current => ({
     heldFrom: [...new Set([...(current.heldFrom ?? []), userId])],
   }))
+}
+
+/**
+ * The cloud refused an upload, so it left no copy: put back what was known
+ * before that upload was marked. If the record was deleted on this device while
+ * the upload ran, the result is the same as deleting it before the upload.
+ */
+function undoUploadMark(item: SyncQueueItem): void {
+  const current = findQueuedItem(item)
+  if (current?.operation === 'delete' && !mayHaveCloudCopy(item)) {
+    // Any copy in the cloud finished uploading earlier, and those are kept.
+    removeFromQueue(current.id)
+    forgetOwner(item.entityId)
+    return
+  }
+  noteOnRecord(item, () => ({ copyHolders: item.copyHolders }))
 }
 
 /** The entry now queued for the same record, which may be newer than the one given. */
@@ -525,14 +550,15 @@ export function queueAssessmentSync(
 /**
  * Stop the upload of an assessment that was deleted on this device. A first
  * upload that has already been attempted may have reached the cloud, whether it
- * was queued as a create or an update, so it is replaced by a cloud delete. A copy that finished uploading earlier is left
- * as it is: this does not turn a local delete into a cloud delete.
+ * was queued as a create or an update, so it is replaced by a cloud delete. A
+ * copy that finished uploading earlier is left as it is: this does not turn a
+ * local delete into a cloud delete. userId is the signed-in account, if any.
  */
-export function cancelAssessmentSync(assessmentId: string): void {
+export function cancelAssessmentSync(assessmentId: string, userId: string | null = null): void {
   const existing = findQueuedItem({ entityType: 'assessment', entityId: assessmentId })
   if (existing?.operation === 'delete') return
   if (existing && mayHaveCloudCopy(existing)) {
-    addToQueue({ operation: 'delete', entityType: 'assessment', entityId: assessmentId })
+    addToQueue({ operation: 'delete', entityType: 'assessment', entityId: assessmentId }, userId)
   } else if (existing) {
     removeFromQueue(existing.id)
   }
@@ -727,9 +753,11 @@ async function deleteFromCloud(
   const owner: string | undefined = readOwners()[item.entityId]
   const holders = item.copyHolders ?? (owner ? [owner] : undefined)
   if (!holders) {
-    // Nobody knows whose copy this is, and this account cannot see one. Only
-    // the account that asked for the delete may call it finished.
-    return row === null && item.madeBy === userId ? 'deleted' : 'held'
+    // Nobody knows whose copy this is, and this account cannot see one. It is
+    // finished, unless another account asked for the delete or the cloud
+    // refused this account's upload: then a copy may be there to remove.
+    const mayFinish = (!item.madeBy || item.madeBy === userId) && !item.heldFrom?.includes(userId)
+    return row === null && mayFinish ? 'deleted' : 'held'
   }
   if (!holders.includes(userId)) return 'held'
 
@@ -809,12 +837,13 @@ async function syncAssessment(
 
     if (error) {
       if (!isRefusal(error)) throw error
-      // The cloud stored nothing for this account, and the row, if there is
-      // one, is not this account's.
-      if (isFirstUpload) noteOnRecord(item, () => ({ copyHolders: item.copyHolders }))
+      if (isFirstUpload) undoUploadMark(item)
+      // Look the owner up again next time, in case the record changed hands.
       if (owner === userId) forgetOwner(item.entityId)
-      // Work this account just made has no other owner to wait for.
-      if (item.operation === 'create' && item.madeBy === userId) throw error
+      // This account's own work has no other account to wait for, so say that
+      // it failed, unless it was deleted meanwhile and nothing is left to send.
+      const isOwnWork = owner === userId || (item.operation === 'create' && item.madeBy === userId)
+      if (isOwnWork && findQueuedItem(item)) throw error
       return 'held'
     }
     recordOwner(item.entityId, userId)
