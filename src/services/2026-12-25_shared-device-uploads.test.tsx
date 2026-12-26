@@ -532,3 +532,182 @@ it("deleting an account keeps the real owner's edit that the account could not u
   await uploadAs(A);
   expect(cloudNotes(work.id)).toBe('A edit');
 });
+
+describe('an account that no longer exists', () => {
+  const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  /** The account was deleted on another device or on the web: this one is not told. */
+  const deleteAccountElsewhere = (user: string) => {
+    cloud.tables.assessments = cloud.tables.assessments.filter((row) => row.user_id !== user);
+  };
+
+  it('does not lock later accounts out of the records it uploaded', async () => {
+    const works = ['one', 'two', 'three'].map(record);
+    works.forEach((work) => queueAssessmentSync(work, 'create', A));
+    await uploadAs(A);
+    deleteAccountElsewhere(A);
+
+    works.forEach((work) => queueAssessmentSync(edited(work, `${work.notes} edited`), 'update', C));
+    h.user = { id: C };
+    cloud.session = C;
+    await act(async () => { render(<SyncProvider><SyncStatus variant="full" /></SyncProvider>); });
+    await waitFor(() => expect(screen.getByText('Assessment uploads idle')).toBeInTheDocument());
+    expect(cloud.tables.assessments.map((row) => [row.notes, row.user_id]))
+      .toEqual([['one edited', C], ['two edited', C], ['three edited', C]]);
+    expect(getSyncQueue()).toEqual([]);
+  });
+
+  it('does not lock them out when it also left an unsent edit', async () => {
+    const work = record('v1');
+    queueAssessmentSync(work, 'create', A);
+    await uploadAs(A);
+    queueAssessmentSync(edited(work, 'A unsent edit'), 'update', A);
+    deleteAccountElsewhere(A);
+    await uploadAs(C);
+    expect(cloud.row(work.id)).toBeUndefined();
+
+    queueAssessmentSync(edited(work, 'C edit'), 'update', C);
+    await uploadAs(C);
+    expect(cloud.row(work.id)).toMatchObject({ notes: 'C edit', user_id: C });
+    expect(getSyncQueue()).toEqual([]);
+  });
+
+  it('does not lock out a third account after a second one was refused', async () => {
+    const work = uploadedByOldVersion(A, 'v1');
+    queueAssessmentSync(edited(work, 'B edit'), 'update', B);
+    await uploadAs(B);
+    deleteAccountElsewhere(A);
+    queueAssessmentSync(edited(work, 'C edit'), 'update', C);
+    await uploadAs(C);
+    expect(cloud.row(work.id)).toMatchObject({ notes: 'C edit', user_id: C });
+    expect(getSyncQueue()).toEqual([]);
+  });
+
+  it('is told apart from one that still exists by the cloud refusing the upload', async () => {
+    const work = record('A');
+    queueAssessmentSync(work, 'create', A);
+    await uploadAs(A);
+    queueAssessmentSync(edited(work, 'C edit'), 'update', C);
+    await uploadAs(C);
+    await uploadAs(C);
+    expect(cloud.row(work.id)).toMatchObject({ notes: 'A', user_id: A });
+    expect(getSyncState(C)).toMatchObject({ pendingCount: 0, waitingCount: 1 });
+    // The refused tries left no copy, so a local delete has nothing to remove.
+    cancelAssessmentSync(work.id, C);
+    expect(getSyncQueue()).toEqual([]);
+  });
+});
+
+describe('deleting a record after its first upload finished', () => {
+  it.each([['create', A], ['update', A], ['create', B], ['update', B]] as const)(
+    'leaves the finished copy while a newer edit waits (queued as %s, deleted by %s)', async (operation, deleter) => {
+      const work = record('v1');
+      queueAssessmentSync(work, operation, A);
+      cloud.before = ({ method }) => {
+        if (method !== 'upsert') return;
+        cloud.before = null;
+        queueAssessmentSync(edited(work, 'v2'), 'update', A);
+      };
+      expect(await uploadAs(A)).toMatchObject({ success: 1, failed: 0 });
+      expect(getSyncQueue()).toHaveLength(1);
+
+      cancelAssessmentSync(work.id, deleter);
+      await uploadAs(A);
+      expect(cloudNotes(work.id)).toBe('v1');
+      expect(getSyncQueue()).toEqual([]);
+    });
+
+  it('leaves it while the map copy is being sent', async () => {
+    const work = record('v1');
+    queueAssessmentSync(work, 'create', A);
+    h.mirrorAssessment.mockImplementation(async () => { cancelAssessmentSync(work.id, A); });
+    await uploadAs(A);
+    await uploadAs(A);
+    expect(cloudNotes(work.id)).toBe('v1');
+    expect(getSyncQueue()).toEqual([]);
+  });
+});
+
+describe('deleting an account on this device', () => {
+  it("keeps another account's edit to a record the deleted account had edited first", async () => {
+    const work = uploadedByOldVersion(A, 'v1');
+    queueAssessmentSync(edited(work, 'B edit'), 'update', B);
+    queueAssessmentSync(edited(work, 'A edit'), 'update', A);
+    discardAccountQueue(B);
+    expect(getSyncState(A).pendingCount).toBe(1);
+    await uploadAs(A);
+    expect(cloudNotes(work.id)).toBe('A edit');
+    expect(getSyncQueue()).toEqual([]);
+  });
+
+  it("keeps another account's edit to the deleted account's own record", async () => {
+    const work = record('B');
+    queueAssessmentSync(work, 'create', B);
+    await uploadAs(B);
+    queueAssessmentSync(edited(work, 'A edit'), 'update', A);
+    await uploadAs(A);
+    cloud.tables.assessments = [];
+    discardAccountQueue(B);
+    expect(getSyncState(A)).toMatchObject({ pendingCount: 1, waitingCount: 0 });
+    await uploadAs(A);
+    expect(cloud.row(work.id)).toMatchObject({ notes: 'A edit', user_id: A });
+  });
+
+  it('keeps a released-version edit, which does not say who made it', async () => {
+    const work = uploadedByOldVersion(A, 'v1');
+    queueAsOldVersion(edited(work, 'A unsent edit'), 'update');
+    cloud.fail = () => ({ message: 'connection reset' });
+    await uploadAs(B);
+    cloud.fail = null;
+    discardAccountQueue(B);
+    await uploadAs(A);
+    expect(cloudNotes(work.id)).toBe('A unsent edit');
+  });
+
+  it("keeps the deleted account's edit to a record the cloud says is someone else's", async () => {
+    const work = uploadedByOldVersion(A, 'v1');
+    queueAssessmentSync(edited(work, 'B edit'), 'update', B);
+    await uploadAs(B);
+    discardAccountQueue(B);
+    await uploadAs(A);
+    expect(cloudNotes(work.id)).toBe('B edit');
+  });
+
+  it('drops its own unsent work, also when that was last edited signed out', () => {
+    const work = record('made by B');
+    queueAssessmentSync(work, 'create', B);
+    queueAssessmentSync(edited(work, 'edited signed out'), 'update');
+    discardAccountQueue(B);
+    expect(getSyncQueue()).toEqual([]);
+  });
+});
+
+describe('queue entries from the released version', () => {
+  it("one account's later edit to such an entry is not uploaded as another", async () => {
+    const work = record('made before the app was updated');
+    queueAsOldVersion(work, 'create');
+    queueAssessmentSync(edited(work, 'A edit'), 'update', A);
+    await uploadAs(B);
+    expect(cloud.writes()).toEqual([]);
+    await uploadAs(A);
+    expect(cloud.row(work.id)).toMatchObject({ notes: 'A edit', user_id: A });
+  });
+
+  it('a restored record belongs to who saved it, not to who had deleted it', async () => {
+    const work = record('old failed upload');
+    queueAsOldVersion(work, 'create', 1);
+    cancelAssessmentSync(work.id, B);
+    queueAssessmentSync(edited(work, 'restored by A'), 'update', A);
+    await uploadAs(A);
+    expect(cloud.row(work.id)).toMatchObject({ notes: 'restored by A', user_id: A });
+    expect(getSyncQueue()).toEqual([]);
+  });
+
+  it('deleting a failed update leaves the cloud copy, which may be a finished record', async () => {
+    const work = uploadedByOldVersion(A, 'finished');
+    queueAsOldVersion(edited(work, 'unsent'), 'update', 1);
+    cancelAssessmentSync(work.id, A);
+    await uploadAs(A);
+    expect(cloudNotes(work.id)).toBe('finished');
+    expect(getSyncQueue()).toEqual([]);
+  });
+});

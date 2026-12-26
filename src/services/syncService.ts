@@ -31,18 +31,17 @@ export interface SyncQueueItem {
   createdAt: Date
   retryCount: number
   /**
-   * Account that started this unsent work; unset if signed out or queued by an
-   * older version. On a delete of such work, the account that asked for it.
+   * Accounts that saved changes now waiting in this entry. The first one started
+   * it; null there means that nobody knows who did, because they were signed out
+   * or an older version queued it. On a delete, who asked for it.
    */
-  madeBy?: string
-  /** Accounts that saved changes now waiting in this entry. */
-  editors?: string[]
+  editors?: (string | null)[]
   /**
    * Accounts whose unfinished first upload may have left a copy in the cloud,
    * set just before it is sent. Unset (unknown) on entries from older versions.
    */
   copyHolders?: string[]
-  /** Accounts that tried and may not upload this entry; it waits for another. */
+  /** Accounts that tried and could not upload this entry; it waits for another. */
   heldFrom?: string[]
   error?: string
 }
@@ -125,6 +124,10 @@ function saveSyncQueue(queue: SyncQueueItem[]): void {
   localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue))
 }
 
+function editorsOf(item: SyncQueueItem): (string | null)[] {
+  return item.editors ?? [null]
+}
+
 function addToQueue(
   item: Pick<SyncQueueItem, 'operation' | 'entityType' | 'entityId' | 'entityData'>,
   userId: string | null = null
@@ -136,14 +139,17 @@ function addToQueue(
     q => q.entityType === item.entityType && q.entityId === item.entityId
   )
   const existing = existingIndex >= 0 ? queue[existingIndex] : undefined
+  // A delete ends the changes before it, and saving a deleted record starts anew.
+  const continues = existing && existing.operation !== 'delete' && item.operation !== 'delete'
 
   const newItem: SyncQueueItem = {
     ...item,
     id: crypto.randomUUID(),
     createdAt: new Date(),
     retryCount: 0,
-    madeBy: existing ? existing.madeBy : userId ?? undefined,
-    editors: [...new Set([...(existing?.editors ?? []), ...(userId ? [userId] : [])])],
+    editors: continues
+      ? [...new Set([...editorsOf(existing), ...(userId ? [userId] : [])])]
+      : [userId],
     copyHolders: existing ? existing.copyHolders : [],
     // A new edit is worth another try by the account that made it.
     heldFrom: existing?.heldFrom?.filter(account => account !== userId),
@@ -161,7 +167,6 @@ function addToQueue(
       newItem.heldFrom = undefined
     } else {
       newItem.copyHolders = undefined
-      newItem.madeBy ??= userId ?? undefined
       // Keep refusals: they prove that the copy is another account's.
       newItem.heldFrom = existing?.heldFrom
     }
@@ -190,11 +195,14 @@ function addToQueue(
 // =============================================================================
 // RECORD OWNERS
 // =============================================================================
-// Accounts on one device share its records and this queue. This map holds only
-// what the cloud has confirmed: the account a record's cloud row belongs to.
-// Queueing an edit, or an upload the cloud refuses, never makes an account the
-// owner. Who started work that is not in the cloud yet is on its queue entry.
-// Kept apart from the queue so it outlives a finished upload.
+// Accounts on one device share its records and this queue. This map remembers
+// the account each record's cloud row belonged to when the cloud last said so.
+// It is a hint, not a lock: that account may have been deleted elsewhere since.
+// It saves a lookup, and keeps an account from sending edits that are not its
+// own. An account's own edit to a remembered record is always tried, and the
+// cloud refuses it if the record is still someone else's. Queueing an edit, or an upload the cloud
+// refuses, never makes an account the owner. Kept apart from the queue so it
+// outlives a finished upload.
 
 type RecordOwners = Record<string, string>
 
@@ -234,47 +242,55 @@ function forgetOwner(entityId: string): void {
 }
 
 /**
- * True when this device already knows the account may not send the entry.
- * Anything uncertain is false: the cloud decides when the upload runs.
+ * True when nothing in the entry is for this account to send, as far as this
+ * device knows. Anything uncertain is false: the cloud decides at upload.
  */
 function belongsToAnother(item: SyncQueueItem, owners: RecordOwners, userId: string): boolean {
   const owner: string | undefined = owners[item.entityId]
+  const editors = editorsOf(item)
   if (item.entityType === 'media') {
-    const maker = owner ?? item.madeBy
-    return maker !== undefined && maker !== userId
+    const maker = owner ?? editors[0]
+    return maker !== null && maker !== userId
   }
   if (item.operation === 'delete') {
     const holders = item.copyHolders ?? (owner ? [owner] : undefined)
     return holders !== undefined && !holders.includes(userId)
   }
+  if (editors.includes(userId) || editors.includes(null)) return false
   // An 'update' does not prove who made the record, so only 'create' counts.
-  const maker = owner ?? (item.operation === 'create' ? item.madeBy : undefined)
-  const editors = item.editors ?? []
-  return maker !== undefined && maker !== userId && editors.length > 0 && !editors.includes(userId)
+  return owner !== userId && (owner !== undefined || item.operation === 'create')
 }
 
 /**
- * Drop a deleted account's queued work and its hold on local records. Work
- * waiting for other accounts on this device is kept.
+ * Drop a deleted account's queued work and what is remembered about it. Work
+ * that is, or may be, another account's is kept.
+ *
+ * Entries from the released version, and work made signed out, do not say whose
+ * they are. They are kept: dropping one could leave another account's edit out
+ * of the cloud with nothing to show for it. The price is that the next account
+ * to sign in may upload an edit the deleted account made and never sent.
  */
 export function discardAccountQueue(userId: string): void {
   const owners = readOwners()
-  const kept = readStoredQueue().filter(item => {
+  const kept = readStoredQueue().flatMap(item => {
+    if (!item.entityId) return [] // Names no record, so nothing can be uploaded.
     if (item.operation === 'delete' && item.copyHolders) {
-      return item.copyHolders.some(account => account !== userId)
+      // The account's cloud copies went with it.
+      const copyHolders = item.copyHolders.filter(account => account !== userId)
+      return copyHolders.length > 0 ? [{ ...item, copyHolders }] : []
     }
-    const owner = owners[item.entityId]
-    if (owner) return owner !== userId
-    if (item.madeBy && item.madeBy !== userId) return true
-    // No known owner. If the cloud refused this account, the record is someone
-    // else's: keep it unless every waiting change is this account's own.
-    const refused = item.heldFrom?.includes(userId) ?? false
-    const othersEdited = item.editors?.some(account => account !== userId) ?? false
-    return item.madeBy ? refused && othersEdited : refused || othersEdited
-  }).map(item => item.copyHolders?.includes(userId)
-    // The account's cloud copies went with it, so nothing is left to remove.
-    ? { ...item, copyHolders: item.copyHolders.filter(account => account !== userId) }
-    : item)
+    const owner: string | undefined = owners[item.entityId]
+    const editors = editorsOf(item).filter(account => account !== userId)
+    const isKept = editors.some(Boolean) ||
+      (owner ? owner !== userId : editors.length > 0 || item.heldFrom?.includes(userId))
+    if (!isKept) return []
+    const copyHolders = item.copyHolders?.filter(account => account !== userId)
+    // The others no longer have to wait for the deleted account.
+    const wasWaitedFor = owner === userId || editors.length < editorsOf(item).length
+    return [editors.length > 0 && wasWaitedFor
+      ? { ...item, copyHolders, editors, heldFrom: undefined }
+      : { ...item, copyHolders }]
+  })
   if (kept.length > 0) saveSyncQueue(kept)
   else localStorage.removeItem(SYNC_QUEUE_KEY)
   saveOwners(Object.fromEntries(Object.entries(owners).filter(([, owner]) => owner !== userId)))
@@ -282,7 +298,10 @@ export function discardAccountQueue(userId: string): void {
 
 function mayHaveCloudCopy(item: SyncQueueItem): boolean {
   if (item.copyHolders) return item.copyHolders.length > 0
-  // Older versions recorded only that an upload had failed.
+  // Older versions recorded only that an upload had failed. A failed 'create'
+  // never finished, so any copy is a partial one. A failed 'update' looks the
+  // same whether it was a first upload or an edit to a finished record: its copy
+  // is left in the cloud, because a leftover is better than a lost record.
   return item.operation === 'create' && item.retryCount > 0
 }
 
@@ -551,8 +570,9 @@ export function queueAssessmentSync(
  * Stop the upload of an assessment that was deleted on this device. A first
  * upload that has already been attempted may have reached the cloud, whether it
  * was queued as a create or an update, so it is replaced by a cloud delete. A
- * copy that finished uploading earlier is left as it is: this does not turn a
- * local delete into a cloud delete. userId is the signed-in account, if any.
+ * copy that finished uploading earlier is left as it is, even if a newer edit is
+ * waiting: this does not turn a local delete into a cloud delete. userId is the
+ * signed-in account, if any.
  */
 export function cancelAssessmentSync(assessmentId: string, userId: string | null = null): void {
   const existing = findQueuedItem({ entityType: 'assessment', entityId: assessmentId })
@@ -753,10 +773,14 @@ async function deleteFromCloud(
   const owner: string | undefined = readOwners()[item.entityId]
   const holders = item.copyHolders ?? (owner ? [owner] : undefined)
   if (!holders) {
-    // Nobody knows whose copy this is, and this account cannot see one. It is
-    // finished, unless another account asked for the delete or the cloud
-    // refused this account's upload: then a copy may be there to remove.
-    const mayFinish = (!item.madeBy || item.madeBy === userId) && !item.heldFrom?.includes(userId)
+    // Only for a failed 'create' from the released version. Nobody knows whose
+    // copy this is, and this account cannot see one. It is finished, unless
+    // another account asked for the delete or the cloud refused this account's
+    // upload: then a copy may be there to remove. If neither is known, another
+    // account's partial copy can stay behind. Waiting instead would never end
+    // for someone whose upload did not reach the cloud, which looks the same.
+    const askedBy = editorsOf(item)[0]
+    const mayFinish = (!askedBy || askedBy === userId) && !item.heldFrom?.includes(userId)
     return row === null && mayFinish ? 'deleted' : 'held'
   }
   if (!holders.includes(userId)) return 'held'
@@ -783,16 +807,21 @@ async function syncAssessment(
   row: CloudRow
 ): Promise<SyncOutcome> {
   const owner: string | undefined = row?.user_id ?? readOwners()[item.entityId]
-  const editors = item.editors ?? []
+  // The cloud lets this account see another's record, so it is a team record.
   const asTeammate = Boolean(row) && owner !== userId
-  if (asTeammate) {
-    // The cloud lets this account see the record, so it is a team record. Send
-    // this account's own edits, not ones another account has yet to send.
-    if (editors.length > 0 && !editors.includes(userId)) return 'held'
-  } else if (owner !== userId) {
-    // Not in the cloud as far as this account can tell.
-    const maker = owner ?? item.madeBy
-    if (maker && maker !== userId) return 'held'
+  if (owner !== userId) {
+    const editors = editorsOf(item)
+    const [maker] = editors
+    if (!editors.includes(userId)) {
+      // Not this account's edit. Send it only if nobody is known to have made
+      // it, and the record is new or one the cloud shows to this account.
+      if (editors.some(Boolean) || (owner && !row)) return 'held'
+    } else if (maker && maker !== userId && !owner && !item.heldFrom?.includes(maker)) {
+      // Another account's new work, which it has yet to send. The cloud knows
+      // nothing of it, so it could not refuse. Once it has been in the cloud
+      // (it had an owner, or was refused to its maker), the cloud decides.
+      return 'held'
+    }
   }
 
   const assessment = item.entityData as Assessment
@@ -842,7 +871,7 @@ async function syncAssessment(
       if (owner === userId) forgetOwner(item.entityId)
       // This account's own work has no other account to wait for, so say that
       // it failed, unless it was deleted meanwhile and nothing is left to send.
-      const isOwnWork = owner === userId || (item.operation === 'create' && item.madeBy === userId)
+      const isOwnWork = owner === userId || (item.operation === 'create' && editorsOf(item)[0] === userId)
       if (isOwnWork && findQueuedItem(item)) throw error
       return 'held'
     }
@@ -881,6 +910,12 @@ async function syncAssessment(
     .from('assessments')
     .update({ synced_at: new Date().toISOString() } as never)
     .eq('id', item.entityId)
+
+  // The cloud copy is finished. An edit made meanwhile is now an edit to it, so
+  // deleting the record on this device no longer removes that copy.
+  noteOnRecord(item, current => current.operation === 'delete'
+    ? {}
+    : { operation: 'update', copyHolders: [] })
 
   return asTeammate ? 'edited' : 'uploaded'
 }

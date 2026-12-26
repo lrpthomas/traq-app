@@ -191,7 +191,8 @@ export function DeleteAccountModal({ onDeleted }: DeleteAccountModalProps) {
               className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-3 text-sm text-amber-900 dark:text-amber-200"
             >
               You have {pendingCount} pending cloud upload{pendingCount === 1 ? '' : 's'} queued on
-              this device. Deleting your account will discard the pending cloud sync queue.
+              this device. Deleting your account will discard the uploads known to be yours. Uploads
+              that may belong to someone else stay queued.
             </div>
           )}
 
