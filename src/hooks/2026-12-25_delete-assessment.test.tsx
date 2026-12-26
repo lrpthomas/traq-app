@@ -17,7 +17,9 @@ const mirrorAssessment = vi.hoisted(() => vi.fn());
 vi.mock('@/services/mirrorService', () => ({ mirrorAssessment }));
 vi.mock('@/lib/supabase/client', () => ({
   getSupabaseClient: () => ({
+    auth: { getSession: async () => ({ data: { session: { user: { id: ACCOUNT } } }, error: null }) },
     from: (table: string) => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       upsert: async (row: { id: string }) => {
         cloud.calls.push({ table, method: 'upsert', id: row.id });
         await cloud.duringUpsert?.(row.id);

@@ -44,6 +44,10 @@ describe('a stalled upload request', () => {
         ? neverAnswers(init)
         : answers()));
     const { getSyncQueue, processQueue, queueAssessmentSync } = await import('./syncService');
+    const { getSupabaseClient } = await import('@/lib/supabase/client');
+    vi.spyOn(getSupabaseClient().auth, 'getSession').mockResolvedValue(
+      { data: { session: { user: { id: ACCOUNT } } }, error: null } as never,
+    );
     queueAssessmentSync(stalled, 'create', ACCOUNT);
     queueAssessmentSync(next, 'create', ACCOUNT);
 

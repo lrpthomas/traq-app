@@ -11,11 +11,18 @@ const calls: RecordedCall[] = [];
 /** Runs inside a parent-row upsert, i.e. while that upload is in flight. */
 let duringUpsert: ((row: { id: string }) => void) | null = null;
 let childDeleteError: { message: string } | null = null;
+let signedInAs: string | null = null;
 
 function makeClient() {
   const record = (table: string, method: string, data: unknown) => calls.push({ table, method, data });
   return {
+    auth: {
+      getSession: async () => ({
+        data: { session: signedInAs ? { user: { id: signedInAs } } : null }, error: null,
+      }),
+    },
     from: (table: string) => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       upsert: async (row: { id: string }) => {
         record(table, 'upsert', row);
         duringUpsert?.(row);
@@ -50,6 +57,11 @@ function syntheticAssessment(notes: string): Assessment {
   return { ...createEmptyAssessment(), notes };
 }
 
+function uploadAs(account: string) {
+  signedInAs = account;
+  return processQueue(account, null);
+}
+
 const uploads = () =>
   calls.filter((c) => c.table === 'assessments' && c.method === 'upsert')
     .map((c) => c.data as { id: string; notes: string | null; user_id: string });
@@ -71,10 +83,10 @@ describe('edits made while the first upload is running', () => {
       queueAssessmentSync({ ...first, notes: 'edited during upload' }, 'update');
     };
 
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     expect(getSyncQueue()).toHaveLength(1);
 
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     expect(uploads().map((row) => row.notes)).toEqual(['first version', 'edited during upload']);
     expect(getSyncQueue()).toHaveLength(0);
   });
@@ -89,7 +101,7 @@ describe('edits made while the first upload is running', () => {
       queueAssessmentSync({ ...second, notes: 'second record, new' }, 'update');
     };
 
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
 
     expect(uploads().map((row) => row.notes)).toEqual(['first record', 'second record, new']);
     expect(getSyncQueue()).toHaveLength(0);
@@ -101,13 +113,13 @@ describe('unsent work belongs to the account that made it', () => {
     const work = syntheticAssessment('made by A');
     queueAssessmentSync(work, 'create', ACCOUNT_A);
 
-    expect(await processQueue(ACCOUNT_B, null)).toEqual({ success: 0, failed: 0, errors: [] });
+    expect(await uploadAs(ACCOUNT_B)).toEqual({ success: 0, failed: 0, errors: [] });
     expect(calls).toEqual([]);
     expect(mirrorAssessment).not.toHaveBeenCalled();
     expect(getSyncState(ACCOUNT_B).pendingCount).toBe(0);
     expect(getSyncState(ACCOUNT_A).pendingCount).toBe(1);
 
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     expect(uploads()).toEqual([expect.objectContaining({ id: work.id, user_id: ACCOUNT_A })]);
     expect(getSyncQueue()).toEqual([]);
   });
@@ -117,24 +129,24 @@ describe('unsent work belongs to the account that made it', () => {
     queueAssessmentSync(work, 'create', ACCOUNT_A);
     queueAssessmentSync({ ...work, notes: 'edited under B' }, 'update', ACCOUNT_B);
 
-    await processQueue(ACCOUNT_B, null);
+    await uploadAs(ACCOUNT_B);
     expect(calls).toEqual([]);
 
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     expect(uploads()).toEqual([expect.objectContaining({ notes: 'edited under B', user_id: ACCOUNT_A })]);
   });
 
   it('still belongs to its account when edited signed out after an earlier upload', async () => {
     const work = syntheticAssessment('made by A');
     queueAssessmentSync(work, 'create', ACCOUNT_A);
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     calls.length = 0;
     queueAssessmentSync({ ...work, notes: 'edited signed out' }, 'update', null);
 
-    await processQueue(ACCOUNT_B, null);
+    await uploadAs(ACCOUNT_B);
     expect(calls).toEqual([]);
 
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     expect(uploads()).toEqual([expect.objectContaining({ notes: 'edited signed out', user_id: ACCOUNT_A })]);
   });
 
@@ -142,14 +154,14 @@ describe('unsent work belongs to the account that made it', () => {
     const work = syntheticAssessment('made by A');
     queueAssessmentSync(work, 'create', ACCOUNT_A);
     childDeleteError = { message: 'connection reset' };
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     calls.length = 0;
     cancelAssessmentSync(work.id);
 
-    await processQueue(ACCOUNT_B, null);
+    await uploadAs(ACCOUNT_B);
     expect(calls).toEqual([]);
 
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     expect(calls).toEqual([{ table: 'assessments', method: 'delete', data: work.id }]);
   });
 });
@@ -159,14 +171,14 @@ describe('work made while signed out', () => {
     const work = syntheticAssessment('made signed out');
     queueAssessmentSync(work, 'create');
     childDeleteError = { message: 'connection reset' };
-    expect((await processQueue(ACCOUNT_A, null)).failed).toBe(1);
+    expect((await uploadAs(ACCOUNT_A)).failed).toBe(1);
     childDeleteError = null;
     calls.length = 0;
 
-    await processQueue(ACCOUNT_B, null);
+    await uploadAs(ACCOUNT_B);
     expect(calls).toEqual([]);
 
-    await processQueue(ACCOUNT_A, null);
+    await uploadAs(ACCOUNT_A);
     expect(uploads()).toEqual([expect.objectContaining({ user_id: ACCOUNT_A })]);
   });
 });

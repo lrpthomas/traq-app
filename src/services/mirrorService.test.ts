@@ -27,6 +27,7 @@ vi.mock('@/lib/supabase/client', () => ({
     },
     // processQueue's chainable surface (used by the sync-isolation test)
     from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       upsert: async () => ({ error: null }),
       insert: async () => ({ error: null }),
       delete: () => ({ eq: async () => ({ error: null }) }),
@@ -191,6 +192,7 @@ describe('sync isolation — the mirror can never fail the primary sync', () => 
     );
     localStorage.clear();
     const { processQueue, queueAssessmentSync } = await import('./syncService');
+    mockSessionUser = { id: '44444444-4444-4444-8444-444444444444' };
     queueAssessmentSync(fullAssessment(), 'create');
     const result = await processQueue('44444444-4444-4444-8444-444444444444', null);
     expect(result.success).toBe(1);

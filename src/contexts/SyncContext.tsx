@@ -60,6 +60,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     status: 'idle',
     lastSyncedAt: null,
     pendingCount: 0,
+    waitingCount: 0,
     error: null,
     isOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
   })

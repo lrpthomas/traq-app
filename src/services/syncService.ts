@@ -30,8 +30,17 @@ export interface SyncQueueItem {
   entityData?: Assessment | MediaAttachment
   createdAt: Date
   retryCount: number
-  /** Set just before the first upload attempt: the cloud may hold some of it. */
-  attempted?: boolean
+  /** Account that started this unsent work; unset if signed out or queued by an older version. */
+  madeBy?: string
+  /** Accounts that saved changes now waiting in this entry. */
+  editors?: string[]
+  /**
+   * Accounts whose unfinished first upload may have left a copy in the cloud,
+   * set just before it is sent. Unset (unknown) on entries from older versions.
+   */
+  copyHolders?: string[]
+  /** Accounts that tried and may not upload this entry; it waits for another. */
+  heldFrom?: string[]
   error?: string
 }
 
@@ -39,6 +48,8 @@ export interface SyncState {
   status: SyncStatus
   lastSyncedAt: Date | null
   pendingCount: number
+  /** Changes kept on this device that this account may not upload. */
+  waitingCount: number
   error: string | null
   isOnline: boolean
 }
@@ -111,40 +122,57 @@ function saveSyncQueue(queue: SyncQueueItem[]): void {
   localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue))
 }
 
-function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>): void {
+function addToQueue(
+  item: Pick<SyncQueueItem, 'operation' | 'entityType' | 'entityId' | 'entityData'>,
+  userId: string | null = null
+): void {
   const queue = readStoredQueue()
 
   // Check if there's already an operation for this entity
   const existingIndex = queue.findIndex(
     q => q.entityType === item.entityType && q.entityId === item.entityId
   )
+  const existing = existingIndex >= 0 ? queue[existingIndex] : undefined
 
   const newItem: SyncQueueItem = {
     ...item,
     id: crypto.randomUUID(),
     createdAt: new Date(),
     retryCount: 0,
+    madeBy: existing ? existing.madeBy : userId ?? undefined,
+    editors: [...new Set([...(existing?.editors ?? []), ...(userId ? [userId] : [])])],
+    copyHolders: existing ? existing.copyHolders : [],
+    // A new edit is worth another try by the account that made it.
+    heldFrom: existing?.heldFrom?.filter(account => account !== userId),
   }
 
-  if (existingIndex >= 0) {
-    // Merge operations intelligently
-    const existing = queue[existingIndex]
-    if (existing.operation === 'create' && item.operation === 'update') {
-      // Keep as create with updated data. The new id matters: an upload of the
-      // older copy may be running, and it removes its own id when it finishes.
-      queue[existingIndex] = { ...existing, id: newItem.id, entityData: item.entityData }
-    } else if (existing.operation === 'create' && item.operation === 'delete' && !wasAttempted(existing)) {
+  if (item.operation === 'delete') {
+    if (existing?.operation === 'create' && !mayHaveCloudCopy(existing)) {
       // Remove from queue entirely (never synced)
       queue.splice(existingIndex, 1)
-    } else if (item.operation === 'delete') {
-      // Replace with delete
-      queue[existingIndex] = newItem
-    } else {
-      // Replace with new operation
-      queue[existingIndex] = newItem
+      saveSyncQueue(queue)
+      return
+    }
+    // Which account holds the copy is looked up when it is not known here.
+    if (!newItem.copyHolders?.length) newItem.copyHolders = undefined
+    newItem.heldFrom = undefined
+  }
+
+  if (!existing) {
+    queue.push(newItem)
+  } else if (existing.operation === 'create' && item.operation === 'update') {
+    // Keep as create with updated data. The new id matters: an upload of the
+    // older copy may be running, and it removes its own id when it finishes.
+    queue[existingIndex] = {
+      ...existing,
+      id: newItem.id,
+      entityData: item.entityData,
+      editors: newItem.editors,
+      heldFrom: newItem.heldFrom,
     }
   } else {
-    queue.push(newItem)
+    // Replace with new operation
+    queue[existingIndex] = newItem
   }
 
   saveSyncQueue(queue)
@@ -153,10 +181,11 @@ function addToQueue(item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'retryCount'>
 // =============================================================================
 // RECORD OWNERS
 // =============================================================================
-// Accounts on one device share its records and this queue. Each record belongs
-// to the account that first queued it, or, if it was made while signed out, to
-// the first account that uploads. Only that account may send it, whoever edits
-// it later. Kept apart from the queue so it outlives a finished upload.
+// Accounts on one device share its records and this queue. This map holds only
+// what the cloud has confirmed: the account a record's cloud row belongs to.
+// Queueing an edit, or an upload the cloud refuses, never makes an account the
+// owner. Who started work that is not in the cloud yet is on its queue entry.
+// Kept apart from the queue so it outlives a finished upload.
 
 type RecordOwners = Record<string, string>
 
@@ -177,11 +206,15 @@ function saveOwners(owners: RecordOwners): void {
   localStorage.setItem(RECORD_OWNERS_KEY, JSON.stringify(owners))
 }
 
-function claimRecord(entityId: string, userId: string | null): void {
-  if (!userId) return
+/** Best effort: without it, the owner is looked up again on the next upload. */
+function recordOwner(entityId: string, userId: string): void {
   const owners = readOwners()
-  if (owners[entityId]) return
-  saveOwners({ ...owners, [entityId]: userId })
+  if (owners[entityId] === userId) return
+  try {
+    saveOwners({ ...owners, [entityId]: userId })
+  } catch {
+    // Full device storage must not stop the upload that would free it.
+  }
 }
 
 function forgetOwner(entityId: string): void {
@@ -191,20 +224,24 @@ function forgetOwner(entityId: string): void {
   saveOwners(owners)
 }
 
-/** The account's own queued items, after claiming those made while signed out. */
-function claimQueue(userId: string): SyncQueueItem[] {
-  const queue = getSyncQueue().filter(isRunnableQueueItem)
-  const owners = readOwners()
-  const unowned = queue.filter(item => !owners[item.entityId])
-  if (unowned.length > 0) {
-    for (const item of unowned) owners[item.entityId] = userId
-    try {
-      saveOwners(owners)
-    } catch {
-      // Full device storage must not stop the upload that would free it.
-    }
+/**
+ * True when this device already knows the account may not send the entry.
+ * Anything uncertain is false: the cloud decides when the upload runs.
+ */
+function belongsToAnother(item: SyncQueueItem, owners: RecordOwners, userId: string): boolean {
+  const owner: string | undefined = owners[item.entityId]
+  if (item.entityType === 'media') {
+    const maker = owner ?? item.madeBy
+    return maker !== undefined && maker !== userId
   }
-  return queue.filter(item => owners[item.entityId] === userId)
+  if (item.operation === 'delete') {
+    const holders = item.copyHolders ?? (owner ? [owner] : undefined)
+    return holders !== undefined && !holders.includes(userId)
+  }
+  // An 'update' does not prove who made the record, so only 'create' counts.
+  const maker = owner ?? (item.operation === 'create' ? item.madeBy : undefined)
+  const editors = item.editors ?? []
+  return maker !== undefined && maker !== userId && editors.length > 0 && !editors.includes(userId)
 }
 
 /**
@@ -214,26 +251,54 @@ function claimQueue(userId: string): SyncQueueItem[] {
 export function discardAccountQueue(userId: string): void {
   const owners = readOwners()
   const kept = readStoredQueue().filter(item => {
+    if (item.operation === 'delete' && item.copyHolders) {
+      return item.copyHolders.some(account => account !== userId)
+    }
     const owner = owners[item.entityId]
-    return owner !== undefined && owner !== userId
-  })
+    if (owner) return owner !== userId
+    if (item.madeBy && item.madeBy !== userId) return true
+    // No known owner. If the cloud refused this account, the record is someone
+    // else's: keep it unless every waiting change is this account's own.
+    const refused = item.heldFrom?.includes(userId) ?? false
+    const othersEdited = item.editors?.some(account => account !== userId) ?? false
+    return item.madeBy ? refused && othersEdited : refused || othersEdited
+  }).map(item => item.copyHolders?.includes(userId)
+    // The account's cloud copies went with it, so nothing is left to remove.
+    ? { ...item, copyHolders: item.copyHolders.filter(account => account !== userId) }
+    : item)
   if (kept.length > 0) saveSyncQueue(kept)
   else localStorage.removeItem(SYNC_QUEUE_KEY)
   saveOwners(Object.fromEntries(Object.entries(owners).filter(([, owner]) => owner !== userId)))
 }
 
-function wasAttempted(item: SyncQueueItem): boolean {
-  return item.attempted === true || item.retryCount > 0
+function mayHaveCloudCopy(item: SyncQueueItem): boolean {
+  if (item.copyHolders) return item.copyHolders.length > 0
+  // Older versions recorded only that an upload had failed.
+  return item.operation === 'create' && item.retryCount > 0
 }
 
-/** Best effort: full device storage must not stop the upload itself. */
-function markAttempted(item: SyncQueueItem): void {
-  if (item.attempted) return
+/**
+ * Change what is recorded about a queued record, whichever entry now holds it.
+ * Best effort: full device storage must not stop the upload itself.
+ */
+function noteOnRecord(
+  item: Pick<SyncQueueItem, 'entityType' | 'entityId'>,
+  change: (current: SyncQueueItem) => Partial<SyncQueueItem>
+): void {
+  const current = findQueuedItem(item)
+  if (!current) return
   try {
-    updateQueueItem(item.id, { attempted: true })
+    updateQueueItem(current.id, change(current))
   } catch {
     // The upload still runs; removing it from the queue frees the space.
   }
+}
+
+/** Keep the entry for another account, and say so in this account's status. */
+function holdFor(item: SyncQueueItem, userId: string): void {
+  noteOnRecord(item, current => ({
+    heldFrom: [...new Set([...(current.heldFrom ?? []), userId])],
+  }))
 }
 
 /** The entry now queued for the same record, which may be newer than the one given. */
@@ -442,32 +507,31 @@ export function localToCloud(
 
 /**
  * Queue an assessment for sync. userId is the signed-in account, or null when
- * signed out; it does not change the owner of a record that already has one.
+ * signed out; it never becomes the record's owner until an upload succeeds.
  */
 export function queueAssessmentSync(
   assessment: Assessment,
   operation: SyncOperation,
   userId: string | null = null
 ): void {
-  claimRecord(assessment.id, userId)
   addToQueue({
     operation,
     entityType: 'assessment',
     entityId: assessment.id,
     entityData: operation !== 'delete' ? assessment : undefined,
-  })
+  }, userId)
 }
 
 /**
  * Stop the upload of an assessment that was deleted on this device. A first
- * upload that has already been attempted may have reached the cloud, so it is
- * replaced by a cloud delete. A copy that finished uploading earlier is left
+ * upload that has already been attempted may have reached the cloud, whether it
+ * was queued as a create or an update, so it is replaced by a cloud delete. A copy that finished uploading earlier is left
  * as it is: this does not turn a local delete into a cloud delete.
  */
 export function cancelAssessmentSync(assessmentId: string): void {
   const existing = findQueuedItem({ entityType: 'assessment', entityId: assessmentId })
   if (existing?.operation === 'delete') return
-  if (existing?.operation === 'create') {
+  if (existing && mayHaveCloudCopy(existing)) {
     addToQueue({ operation: 'delete', entityType: 'assessment', entityId: assessmentId })
   } else if (existing) {
     removeFromQueue(existing.id)
@@ -486,18 +550,49 @@ export function queueMediaSync(
   userId: string | null = null
 ): boolean {
   if (!CLOUD_MEDIA_SYNC_ENABLED) return false
-  claimRecord(media.id, userId)
   addToQueue({
     operation,
     entityType: 'media',
     entityId: media.id,
     entityData: operation !== 'delete' ? media : undefined,
-  })
+  }, userId)
   return true
 }
 
+/** The signed-in account is no longer the one this upload is for. */
+class AccountChangedError extends Error {
+  constructor() {
+    super('The signed-in account changed, so uploading stopped. Everything not yet uploaded is still queued.')
+  }
+}
+
+type SupabaseClient = ReturnType<typeof getSupabaseClient>
+type CloudError = { message: string; code?: string }
+
 /**
- * Process the sync queue
+ * The client sends whoever is signed in at that moment, and row-level security
+ * turns another account's delete into a success that removes nothing. So the
+ * account is checked before each entry and again after every request.
+ */
+async function assertSignedInAs(supabase: SupabaseClient, userId: string): Promise<void> {
+  const { data, error } = await supabase.auth.getSession()
+  if (error) throw error
+  if (data.session?.user?.id !== userId) throw new AccountChangedError()
+}
+
+function isRefusal(error: CloudError): boolean {
+  return error.code === '42501' || /row-level security/i.test(error.message)
+}
+
+function errorMessage(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+    ? error.message
+    : 'Unknown error'
+}
+
+/**
+ * Process the sync queue. Work this account may not upload stays queued and is
+ * reported by getSyncState as waitingCount, not here as a failure.
  */
 export async function processQueue(
   userId: string,
@@ -506,8 +601,11 @@ export async function processQueue(
 ): Promise<{ success: number; failed: number; errors: string[] }> {
   // Filter before touching the client: deferred media never reaches Supabase
   // and stays queued untouched (no removal, retry count, or error change).
-  // The same goes for work that belongs to another account on this device.
-  const queue = claimQueue(userId)
+  // The same goes for work known to belong to another account on this device.
+  const owners = readOwners()
+  const queue = getSyncQueue().filter(
+    item => isRunnableQueueItem(item) && !belongsToAnother(item, owners, userId)
+  )
   if (queue.length === 0) return { success: 0, failed: 0, errors: [] }
   const supabase = getSupabaseClient()
 
@@ -516,49 +614,62 @@ export async function processQueue(
   const errors: string[] = []
 
   for (let i = 0; i < queue.length; i++) {
-    // Re-read: this record may have been edited or removed from the queue
-    // while an earlier item was uploading.
-    const item = findQueuedItem(queue[i])
-    if (!item) {
-      onProgress?.(i + 1, queue.length)
-      continue
-    }
-
-    markAttempted(item)
-
+    let item: SyncQueueItem | undefined
     try {
-      if (item.entityType === 'assessment') {
-        await syncAssessment(supabase, item, userId, teamId)
+      await assertSignedInAs(supabase, userId)
+      item = findQueuedItem(queue[i])
+      const row = item && await findCloudRow(supabase, item, userId)
 
-        // Mirror-on-sync (TRAQ-BRIDGE-004): after the TRAQ cloud write
-        // succeeds, best-effort mirror to the CanopyGIS map. The mirror
-        // NEVER fails the primary sync — every outcome is recorded on
-        // the assessment as `mirror` and replays are idempotent
-        // server-side, so the next sync retries naturally.
-        // An assessment deleted during its own upload is not mirrored.
-        const current = findQueuedItem(item)
-        if (item.operation !== 'delete' && current && current.operation !== 'delete') {
-          await mirrorAssessment(item.entityData as Assessment, userId).catch(() => undefined)
+      // Re-read: this record may have been edited or removed from the queue
+      // while an earlier item was uploading. Nothing may be awaited between
+      // here and the upload marking the entry, or a delete could be missed.
+      item = findQueuedItem(queue[i])
+      if (item) {
+        const outcome = item.entityType === 'media'
+          ? await syncMediaItem(supabase, item, userId)
+          : item.operation === 'delete'
+            ? await deleteFromCloud(supabase, item, userId, row)
+            : await syncAssessment(supabase, item, userId, teamId, row)
+
+        if (outcome === 'held') {
+          holdFor(item, userId)
+        } else {
+          // Mirror-on-sync (TRAQ-BRIDGE-004): after the TRAQ cloud write
+          // succeeds, best-effort mirror to the CanopyGIS map. The mirror
+          // NEVER fails the primary sync — every outcome is recorded on
+          // the assessment as `mirror` and replays are idempotent
+          // server-side, so the next sync retries naturally.
+          // An assessment deleted during its own upload is not mirrored, nor is
+          // a teammate's edit: the map ties a record to the first account that
+          // sends it, which would shut its owner out.
+          const current = findQueuedItem(item)
+          if (outcome === 'uploaded' && item.entityType === 'assessment' &&
+              current && current.operation !== 'delete') {
+            await mirrorAssessment(item.entityData as Assessment, userId).catch(() => undefined)
+          }
+
+          if (outcome !== 'partly-deleted') removeFromQueue(item.id)
+          if (item.operation === 'delete' && !findQueuedItem(item)) forgetOwner(item.entityId)
+          success++
         }
-      } else if (item.entityType === 'media') {
-        // Dormant: unreachable until CLOUD_MEDIA_SYNC_ENABLED is true.
-        await syncMedia(supabase, item, userId)
+      }
+    } catch (error) {
+      // A request sent as the wrong account can fail in any way. Do not hold
+      // that against the entry.
+      const changed = error instanceof AccountChangedError ||
+        await assertSignedInAs(supabase, userId).then(() => false, e => e instanceof AccountChangedError)
+      if (changed) {
+        errors.push(new AccountChangedError().message)
+        break
       }
 
-      removeFromQueue(item.id)
-      if (item.operation === 'delete' && !findQueuedItem(item)) forgetOwner(item.entityId)
-      success++
-    } catch (error) {
-      const message = error instanceof Error
-        ? error.message
-        : typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
-          ? error.message
-          : 'Unknown error'
-      errors.push(`${item.entityType} ${item.entityId}: ${message}`)
+      const message = errorMessage(error)
+      const failedItem = item ?? queue[i]
+      errors.push(`${failedItem.entityType} ${failedItem.entityId}: ${message}`)
 
       // Update retry count
-      updateQueueItem(item.id, {
-        retryCount: item.retryCount + 1,
+      updateQueueItem(failedItem.id, {
+        retryCount: failedItem.retryCount + 1,
         error: message,
       })
 
@@ -576,21 +687,84 @@ export async function processQueue(
   return { success, failed, errors }
 }
 
-async function syncAssessment(
-  supabase: ReturnType<typeof getSupabaseClient>,
+/**
+ * 'uploaded': written as this account's record. 'edited': a teammate's change
+ * to another account's record. 'held': nothing sent, waits for another account.
+ */
+type SyncOutcome = 'uploaded' | 'edited' | 'deleted' | 'partly-deleted' | 'held'
+/** Undefined when it was not looked up; null when this account cannot see one. */
+type CloudRow = { user_id: string } | null | undefined
+
+/** Ask the cloud whose record this is, unless it is known to be this account's. */
+async function findCloudRow(
+  supabase: SupabaseClient,
+  item: SyncQueueItem,
+  userId: string
+): Promise<CloudRow> {
+  if (item.entityType !== 'assessment') return undefined
+  if (readOwners()[item.entityId] === userId) return undefined
+  if (item.operation === 'delete' && item.copyHolders) return undefined
+
+  const { data, error } = await supabase
+    .from('assessments')
+    .select('user_id')
+    .eq('id', item.entityId)
+    .maybeSingle()
+  await assertSignedInAs(supabase, userId)
+  if (error) throw error
+
+  const row = data as { user_id: string } | null
+  if (row) recordOwner(item.entityId, row.user_id)
+  return row
+}
+
+async function deleteFromCloud(
+  supabase: SupabaseClient,
   item: SyncQueueItem,
   userId: string,
-  teamId: string | null
-): Promise<void> {
-  if (item.operation === 'delete') {
-    // Delete assessment (cascades to related tables)
-    const { error } = await supabase
-      .from('assessments')
-      .delete()
-      .eq('id', item.entityId)
+  row: CloudRow
+): Promise<SyncOutcome> {
+  const owner: string | undefined = readOwners()[item.entityId]
+  const holders = item.copyHolders ?? (owner ? [owner] : undefined)
+  if (!holders) {
+    // Nobody knows whose copy this is, and this account cannot see one. Only
+    // the account that asked for the delete may call it finished.
+    return row === null && item.madeBy === userId ? 'deleted' : 'held'
+  }
+  if (!holders.includes(userId)) return 'held'
 
-    if (error) throw error
-    return
+  // Delete assessment (cascades to related tables)
+  const { error } = await supabase
+    .from('assessments')
+    .delete()
+    .eq('id', item.entityId)
+  await assertSignedInAs(supabase, userId)
+  if (error) throw error
+
+  const remaining = holders.filter(account => account !== userId)
+  if (remaining.length === 0) return 'deleted'
+  updateQueueItem(item.id, { copyHolders: remaining })
+  return 'partly-deleted'
+}
+
+async function syncAssessment(
+  supabase: SupabaseClient,
+  item: SyncQueueItem,
+  userId: string,
+  teamId: string | null,
+  row: CloudRow
+): Promise<SyncOutcome> {
+  const owner: string | undefined = row?.user_id ?? readOwners()[item.entityId]
+  const editors = item.editors ?? []
+  const asTeammate = Boolean(row) && owner !== userId
+  if (asTeammate) {
+    // The cloud lets this account see the record, so it is a team record. Send
+    // this account's own edits, not ones another account has yet to send.
+    if (editors.length > 0 && !editors.includes(userId)) return 'held'
+  } else if (owner !== userId) {
+    // Not in the cloud as far as this account can tell.
+    const maker = owner ?? item.madeBy
+    if (maker && maker !== userId) return 'held'
   }
 
   const assessment = item.entityData as Assessment
@@ -598,19 +772,55 @@ async function syncAssessment(
     assessment, userId, teamId
   )
 
-  // One idempotent write path for create AND update (TRAQ-BRIDGE-001):
-  // - upsert(onConflict:'id') makes replays converge — a retried partial
-  //   create no longer dies on duplicate-key, and an update that arrives
-  //   before its create materializes the row instead of silently
-  //   updating 0 rows.
-  // - children are delete-then-reinsert on both paths, with errors
-  //   checked (the old update path swallowed them — a partial write
-  //   could be reported as synced).
-  const { error: assessmentError } = await supabase
-    .from('assessments')
-    .upsert(cloudData as never, { onConflict: 'id' })
+  if (asTeammate) {
+    // An upsert would hand the record to this account and to its selected team.
+    const changes = { ...cloudData }
+    delete changes.user_id
+    delete changes.team_id
+    const { data, error } = await supabase
+      .from('assessments')
+      .update(changes as never)
+      .eq('id', item.entityId)
+      .select('id')
+    await assertSignedInAs(supabase, userId)
+    if (error && !isRefusal(error)) throw error
+    // Row-level security hides a row the account may only view: no error, no rows.
+    if (error || !data?.length) return 'held'
+  } else {
+    // One idempotent write path for create AND update (TRAQ-BRIDGE-001):
+    // - upsert(onConflict:'id') makes replays converge — a retried partial
+    //   create no longer dies on duplicate-key, and an update that arrives
+    //   before its create materializes the row instead of silently
+    //   updating 0 rows.
+    // - children are delete-then-reinsert on both paths, with errors
+    //   checked (the old update path swallowed them — a partial write
+    //   could be reported as synced).
+    const isFirstUpload = item.operation === 'create' || row === null
+    if (isFirstUpload) {
+      noteOnRecord(item, current => ({
+        copyHolders: [...new Set([...(current.copyHolders ?? []), userId])],
+      }))
+    }
 
-  if (assessmentError) throw assessmentError
+    const { error } = await supabase
+      .from('assessments')
+      .upsert(cloudData as never, { onConflict: 'id' })
+    await assertSignedInAs(supabase, userId)
+
+    if (error) {
+      if (!isRefusal(error)) throw error
+      // The cloud stored nothing for this account, and the row, if there is
+      // one, is not this account's.
+      if (isFirstUpload) noteOnRecord(item, () => ({ copyHolders: item.copyHolders }))
+      if (owner === userId) forgetOwner(item.entityId)
+      // Work this account just made has no other owner to wait for.
+      if (item.operation === 'create' && item.madeBy === userId) throw error
+      return 'held'
+    }
+    recordOwner(item.entityId, userId)
+    // Any earlier account's attempt did not arrive, or this would be refused.
+    if (isFirstUpload) noteOnRecord(item, () => ({ copyHolders: [userId] }))
+  }
 
   const childTables = [
     { table: 'assessment_targets', rows: targets },
@@ -623,6 +833,7 @@ async function syncAssessment(
       .from(table)
       .delete()
       .eq('assessment_id', item.entityId)
+    await assertSignedInAs(supabase, userId)
 
     if (deleteError) throw deleteError
 
@@ -630,6 +841,7 @@ async function syncAssessment(
       const { error: insertError } = await supabase
         .from(table)
         .insert(rows as never[])
+      await assertSignedInAs(supabase, userId)
 
       if (insertError) throw insertError
     }
@@ -640,6 +852,22 @@ async function syncAssessment(
     .from('assessments')
     .update({ synced_at: new Date().toISOString() } as never)
     .eq('id', item.entityId)
+
+  return asTeammate ? 'edited' : 'uploaded'
+}
+
+async function syncMediaItem(
+  supabase: SupabaseClient,
+  item: SyncQueueItem,
+  userId: string
+): Promise<SyncOutcome> {
+  // Dormant: unreachable until CLOUD_MEDIA_SYNC_ENABLED is true.
+  if (item.operation === 'create') noteOnRecord(item, () => ({ copyHolders: [userId] }))
+  await syncMedia(supabase, item, userId)
+  await assertSignedInAs(supabase, userId)
+  if (item.operation === 'delete') return 'deleted'
+  recordOwner(item.entityId, userId)
+  return 'uploaded'
 }
 
 async function syncMedia(
@@ -720,19 +948,23 @@ async function syncMedia(
 // SYNC STATE
 // =============================================================================
 
-/** pendingCount covers one account's uploads, or the whole device without one. */
+/**
+ * pendingCount covers one account's uploads, or the whole device without one.
+ * waitingCount covers the rest: work kept here for another account to upload.
+ */
 export function getSyncState(userId: string | null = null): SyncState {
   const owners = readOwners()
-  const queue = getSyncQueue().filter(item => {
-    const owner = owners[item.entityId]
-    return !userId || !owner || owner === userId
-  })
+  const queue = getSyncQueue().filter(isRunnableQueueItem)
+  const waiting = userId
+    ? queue.filter(item => item.heldFrom?.includes(userId) || belongsToAnother(item, owners, userId))
+    : []
   const lastSynced = localStorage.getItem(LAST_SYNC_KEY)
 
   return {
     status: 'idle',
     lastSyncedAt: lastSynced ? new Date(lastSynced) : null,
-    pendingCount: queue.filter(isRunnableQueueItem).length,
+    pendingCount: queue.length - waiting.length,
+    waitingCount: waiting.length,
     error: null,
     isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   }
