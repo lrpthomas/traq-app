@@ -256,14 +256,16 @@ export default function SignupPage() {
           </div>
 
           <p className="text-xs text-center text-muted-foreground">
-            By signing up, you agree to our{' '}
-            <Link href="/terms" className="text-accent hover:underline">
-              Terms of Service
-            </Link>{' '}
-            and{' '}
-            <Link href="/privacy" className="text-accent hover:underline">
+            Learn how we handle your data in our{' '}
+            <a
+              href="https://lrpdm.com/privacy/traq"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent hover:underline"
+            >
               Privacy Policy
-            </Link>
+            </a>
+            .
           </p>
         </CardContent>
 
