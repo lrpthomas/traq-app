@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useAssessment } from '@/hooks/useAssessment';
 import { cn } from '@/lib/utils';
 import { downloadFilledPDF, downloadReportPDF } from '@/lib/pdfGenerator';
+import { TraqTemplateMissingError } from '@/lib/2026-12-28_traq-form-template';
 import { FieldToolbox } from './2026-10-27_field-toolbox';
 
 // Form sections
@@ -151,12 +152,20 @@ export function AssessmentForm({ assessmentId }: AssessmentFormProps) {
       if (!await save()) return;
       await downloadFilledPDF(assessment);
     } catch (error) {
+      if (error instanceof TraqTemplateMissingError) {
+        if (confirm(
+          'The official ISA TRAQ form is not included with this app. Download it from ISA and import it in Settings to fill it. Generate Report works without it.\n\nOpen Settings now?'
+        )) {
+          router.push('/settings#traq-form');
+        }
+        return;
+      }
       console.error('Failed to export PDF:', error);
       alert('Failed to export PDF. Please try again.');
     } finally {
       setIsExporting(false);
     }
-  }, [assessment, save]);
+  }, [assessment, save, router]);
 
   const handleExportReport = useCallback(async () => {
     if (!assessment) return;

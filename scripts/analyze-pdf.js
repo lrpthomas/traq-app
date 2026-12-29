@@ -10,7 +10,12 @@ const path = require('path');
 async function analyzePdf() {
   const { PDFDocument } = await import('pdf-lib');
 
-  const pdfPath = path.join(__dirname, '..', 'public', 'templates', 'traq-form.pdf');
+  // The ISA form is not bundled with the repo; pass the path to your own downloaded copy.
+  const pdfPath = process.argv[2] ? path.resolve(process.argv[2]) : '';
+  if (!pdfPath || !fs.existsSync(pdfPath)) {
+    console.error('Usage: node scripts/analyze-pdf.js <path-to-downloaded-traq-form.pdf>');
+    process.exit(1);
+  }
   const pdfBytes = fs.readFileSync(pdfPath);
 
   console.log('PDF File Size:', (pdfBytes.length / 1024).toFixed(2), 'KB');

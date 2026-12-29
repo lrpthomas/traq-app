@@ -56,5 +56,12 @@ node_modules/
 keystore.properties
 android/local.properties
 
+# The ISA TRAQ form is copyrighted and must never be committed or bundled.
+# Users import their own copy from ISA in Settings. Keep local copies outside the repo.
+/public/templates/
+/TRAQ_Fillable_form.pdf
+*traq-form*.pdf
+*TRAQ*Fillable*.pdf
+
 # Local unsigned iOS readiness outputs; never source or signing material.
 /artifacts/2026-10-27-ios-readiness/

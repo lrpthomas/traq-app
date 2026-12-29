@@ -24,6 +24,7 @@ import type { AppSettings } from '@/types/traq';
 import { BackupControls } from '@/components/2026-10-17_backup-controls';
 import { CanopyControls } from '@/components/sync/2026-10-27_CanopyControls';
 import { DeleteAccountModal } from '@/components/settings/DeleteAccountModal';
+import { TraqFormTemplateControls } from '@/components/settings/2026-12-28_TraqFormTemplateControls';
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -411,6 +412,8 @@ export default function SettingsPage() {
             </Button>
           </CardContent>
         </Card>
+
+        <TraqFormTemplateControls />
 
         {/* Auto Save */}
         <BackupControls />

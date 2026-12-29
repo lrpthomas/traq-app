@@ -3,6 +3,7 @@ import type { Assessment, MediaAttachment, AppSettings } from '@/types/traq';
 import { db, initializeSettings } from '@/lib/db';
 import { exportFile } from '@/lib/2026-10-20_file-export';
 import { appendFieldReadingsPDF } from '@/lib/2026-10-27_field-readings-pdf';
+import { loadTraqTemplateBytes } from '@/lib/2026-12-28_traq-form-template';
 
 // VGK Colors (converted to RGB 0-1 range)
 const VGK_GOLD = { r: 180/255, g: 151/255, b: 90/255 };      // #B4975A
@@ -10,17 +11,17 @@ const VGK_STEEL = { r: 51/255, g: 63/255, b: 72/255 };       // #333F48
 
 /**
  * PDF Form Field Mapping
- * Field names extracted from the official ISA TRAQ fillable PDF form
+ * Field names match the official ISA TRAQ fillable PDF form.
  */
 
 /**
- * Generate a filled PDF from assessment data
- * Uses pdf-lib to fill form fields in the official TRAQ PDF template
+ * Generate a filled PDF from assessment data.
+ * The ISA form is copyrighted and is not bundled with the app: it fills the
+ * copy the user downloaded from ISA and imported in Settings. Throws
+ * TraqTemplateMissingError when no form has been imported.
  */
 export async function generateFilledPDF(assessment: Assessment): Promise<Uint8Array> {
-  // Fetch the blank PDF template
-  const templateUrl = '/templates/traq-form.pdf';
-  const templateBytes = await fetch(templateUrl).then((res) => res.arrayBuffer());
+  const templateBytes = await loadTraqTemplateBytes();
 
   // Load the PDF
   const pdfDoc = await PDFDocument.load(templateBytes);

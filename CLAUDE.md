@@ -180,7 +180,7 @@ Key validation helpers:
 ## Key Features
 1. **Form Sections**: All ISA TRAQ form fields with tooltips/help from instructions
 2. **Risk Matrices**: Auto-calculation with Matrix 1 & 2
-3. **PDF Export**: Fill official TRAQ PDF form template
+3. **PDF Export**: Fill the official TRAQ PDF form the user imported from ISA (not bundled)
 4. **Report Generation**: Custom PDF report
 5. **Offline-First**: Full functionality without internet via IndexedDB
 6. **Answer Memory**: Toggle to remember values per field
@@ -191,6 +191,7 @@ Key validation helpers:
 - `media`: Photos/attachments (as blobs)
 - `memory`: Remembered field values per field path
 - `settings`: App configuration
+- `formTemplates`: User-imported official ISA TRAQ form PDF (device-only)
 
 ## Conventions
 - Components: PascalCase (e.g., `TreeHealthSection.tsx`)
@@ -227,11 +228,17 @@ npm run test -- riskMatrix     # Run only riskMatrix tests
 npm run test -- validation     # Run only validation tests
 ```
 
-## PDF Template
-Place the official ISA TRAQ PDF form at: `public/templates/traq-form.pdf`
+## PDF Template (do NOT bundle the ISA form)
+The ISA Tree Risk Assessment Form is copyrighted by ISA. Never commit it or ship it in
+`public/` or the native bundles. Each user downloads the fillable form from ISA (link in
+Settings → Official TRAQ Form) and imports it. The import is validated and stored on the
+device only in the Dexie `formTemplates` table (`src/lib/2026-12-28_traq-form-template.ts`).
+It is never uploaded, synced or included in backups. "Generate Report" builds the app's own PDF and does not
+need the form.
 
-The PDF field names are mapped in `src/lib/pdfGenerator.ts`. To debug field names,
-temporarily enable console logging in the `generateFilledPDF` function.
+The PDF field names are mapped in `src/lib/pdfGenerator.ts`. To list a form's field names,
+run `node scripts/inspect-pdf-fields.js <path-to-your-downloaded-form.pdf>` (keep that file
+outside the repo). Tests use a synthetic fillable PDF with the same field names.
 
 ## Code Quality
 

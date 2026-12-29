@@ -12,10 +12,11 @@ async function inspectPdfFields() {
   // Dynamic import for ES module
   const { PDFDocument } = await import('pdf-lib');
 
-  const pdfPath = path.join(__dirname, '..', 'public', 'templates', 'traq-form.pdf');
+  // The ISA form is not bundled with the repo; pass the path to your own downloaded copy.
+  const pdfPath = process.argv[2] ? path.resolve(process.argv[2]) : '';
 
-  if (!fs.existsSync(pdfPath)) {
-    console.error('ERROR: PDF template not found at:', pdfPath);
+  if (!pdfPath || !fs.existsSync(pdfPath)) {
+    console.error('Usage: node scripts/inspect-pdf-fields.js <path-to-downloaded-traq-form.pdf>');
     process.exit(1);
   }
 
