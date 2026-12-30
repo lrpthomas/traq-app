@@ -26,7 +26,8 @@ TRAQ is an offline-first field assessment app built for arborists and forestry p
 - **Complete Offline-First Workflow:** Create, edit, save, and review full tree risk assessments locally on your device using persistent on-device storage. Work in remote timber, utility corridors, or urban parks with zero signal required.
 - **Structured Risk Matrix & Mitigation Tracking:** Capture site factors, tree health, load factors, crown/trunk/root defects, target occupancy zones, likelihood-of-failure and consequences matrices, and mitigation options with automatic overall risk calculation.
 - **Field Measurement Tools:** Built-in DBH circumference-to-diameter calculator and optional device sensor captures (level/inclinometer, compass bearing, GPS elevation, and manual or AR-assisted distance/height entry) with transparent uncertainty and unit conversion (`in`/`cm`, `ft`/`m`).
-- **Two-Format PDF Export:** Generate filled standardized TRAQ forms or formatted summary reports directly on-device and share via the system share sheet.
+- **Two-Format PDF Export:** Generate formatted summary reports directly on-device and share via the system share sheet. You can also fill the ISA Basic Tree Risk Assessment Form: download the fillable form from ISA, import it once in Settings, and the app fills your copy. The ISA form is not included with the app.
+- *Not affiliated with or endorsed by the International Society of Arboriculture (ISA). ISA and TRAQ are trademarks of their respective owner.*
 - **Portable Backup & Restore:** Export and restore full JSON backups—including photos, sketches, and field readings—between devices without requiring a cloud account.
 - **Optional Cloud & CanopyGIS Sync:** Sign in with an optional TRAQ account to back up structured assessment data to the cloud or exchange records with an authorized CanopyGIS project. Delete your cloud account directly inside Settings at any time.
 

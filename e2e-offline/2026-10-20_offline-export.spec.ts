@@ -14,6 +14,7 @@ import path from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { startStaticServer, type StaticServer } from './2026-10-20_static-server';
+import { importSyntheticTraqForm } from './2026-12-28_synthetic-traq-form';
 
 const STATIC_DIR = process.env.TRAQ_E2E_STATIC_DIR ?? 'out';
 
@@ -265,6 +266,11 @@ test('offline-first: create, edit, reload, export both PDFs, back up and restore
       await page.goto('/');
       await expect(page.getByText('No assessments yet')).toBeVisible();
       expect(await readAssessments(page)).toHaveLength(0);
+    });
+
+    await test.step('import a synthetic fillable TRAQ form (the ISA form is not bundled)', async () => {
+      await importSyntheticTraqForm(page);
+      await page.goto('/');
     });
 
     await test.step('create and save a synthetic assessment', async () => {

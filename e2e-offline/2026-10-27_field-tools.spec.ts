@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument, PDFDict, PDFName, PDFArray, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { startStaticServer } from './2026-10-20_static-server';
+import { importSyntheticTraqForm } from './2026-12-28_synthetic-traq-form';
 
 async function records(page: Page) {
   return page.evaluate(() => new Promise<Array<{ id: string; header: { dbh: string }; fieldReadings?: Array<{ kind: string; value: number; details: Record<string, unknown> }>; fieldReadingApplications?: unknown[] }>>((resolve, reject) => {
@@ -24,6 +25,7 @@ test('tool readings survive save, reload, both PDF formats and backup/restore wi
   const page = await context.newPage(), errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
+    await importSyntheticTraqForm(page, server.baseURL + '/settings/');
     await page.goto(server.baseURL + '/assessment/new/');
     await page.getByTestId('field-toolbox').locator('summary').first().click();
     await page.getByRole('button', { name: 'DBH tape', exact: true }).click();

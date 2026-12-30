@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Assessment, MediaAttachment, FieldMemory, AppSettings } from '@/types/traq';
+import type { FormTemplate } from '@/lib/2026-12-28_traq-form-template';
 import type { CanopyConfig, CanopyLink, CanopyChange, CanopyHistory, CanopyMeta } from '@/services/2026-10-27_canopy-contract';
 
 // Database instance
@@ -13,6 +14,7 @@ export type TraqDatabase = Dexie & {
   canopyChanges: EntityTable<CanopyChange, 'key'>;
   canopyHistory: EntityTable<CanopyHistory, 'key'>;
   canopyMeta: EntityTable<CanopyMeta, 'id'>;
+  formTemplates: EntityTable<FormTemplate, 'id'>;
 };
 
 export function createTraqDatabase(name: string): TraqDatabase {
@@ -30,6 +32,10 @@ db.version(2).stores({
   canopyChanges: 'key, scope',
   canopyHistory: 'key, scope, tupleKey',
   canopyMeta: 'id',
+});
+// User-imported official form PDFs (never bundled with the app).
+db.version(3).stores({
+  formTemplates: 'id',
 });
 return db;
 }

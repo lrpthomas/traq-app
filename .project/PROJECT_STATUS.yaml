@@ -77,7 +77,7 @@ features:
     name: PDF Export
     status: complete
     progress: 100
-    description: Fill official ISA TRAQ PDF form and generate custom reports
+    description: Fill the user-imported official ISA TRAQ PDF form (not bundled) and generate custom reports
 
   - id: offline-storage
     name: Offline Data Storage
